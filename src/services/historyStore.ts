@@ -34,9 +34,14 @@ function save(projects: ProjectRecord[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
   } catch {
-    console.warn('localStorage full — oldest project removed');
-    const trimmed = projects.slice(1);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+    // فضای مرورگر پر شده: قدیمی‌ترین‌ها را حذف کن ولی جدیدترین را نگه دار
+    console.warn('localStorage full — trimming oldest projects');
+    try {
+      const keep = projects.slice(0, Math.max(1, Math.floor(projects.length / 2)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(keep));
+    } catch {
+      console.warn('ذخیرهٔ تاریخچه ممکن نشد؛ پروژه ذخیره نشد.');
+    }
   }
 }
 
@@ -54,7 +59,7 @@ export const HistoryStore = {
   save(record: Omit<ProjectRecord, 'id' | 'createdAt' | 'updatedAt' | 'version'>): ProjectRecord {
     const projects = load();
     const now = new Date().toISOString();
-    const appVersion = (window as any).__APP_VERSION__ ?? '1.1.0';
+    const appVersion = (window as any).__APP_VERSION__ ?? '1.3.0';
 
     const newRecord: ProjectRecord = {
       ...record,

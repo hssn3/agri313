@@ -12,7 +12,7 @@ const ROOT = resolve(__dir, '..');
 
 // ── خواندن نسخه فعلی ──────────────────────────────────────
 const pkgPath = resolve(ROOT, 'package.json');
-const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+const pkg = JSON.parse(readFileSync(pkgPath, 'utf8').replace(/^\uFEFF/, ''));
 const [maj, min, pat] = pkg.version.split('.').map(Number);
 
 // ── تعیین نوع bump ─────────────────────────────────────────

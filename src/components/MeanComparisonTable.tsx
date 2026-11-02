@@ -45,11 +45,10 @@ export const MeanComparisonTable: React.FC<Props> = ({ results }) => (
               </thead>
               <tbody>
                 {(() => {
-                  const maxMean = Math.max(...ph.groups.map(g => g.mean));
-                  const minMean = Math.min(...ph.groups.map(g => g.mean));
-                  const range = maxMean - minMean || 1;
+                  const maxMean = Math.max(...ph.groups.map(g => Math.abs(g.mean))) || 1;
                   return ph.groups.map((g, i) => {
-                    const pct = ((g.mean - minMean) / range) * 100;
+                    // مقیاس از صفر تا بیشترین میانگین تا اختلاف‌ها بزرگ‌نمایی نشوند
+                    const pct = Math.max(2, Math.min(100, (Math.abs(g.mean) / maxMean) * 100));
                     const isTop = i === 0;
                     return (
                       <tr key={g.name} className={`border-b border-slate-50 dark:border-slate-800/50 ${isTop ? 'bg-green-50/50 dark:bg-green-900/10' : ''}`}>

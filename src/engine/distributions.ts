@@ -218,8 +218,72 @@ function interpolateQ(table: Record<number, number[]>, k: number, v: number): nu
   return row[row.length - 1];
 }
 
-/** مقدار بحرانی q در سطح alpha برای k میانگین و v درجه آزادی خطا */
-export function qCritical(alpha: number, k: number, v: number): number {
+/** مقدار جدولی q (فقط ۵٪ و ۱٪ و k ≤ 10) — برای مقایسه و آزمون */
+export function qCriticalFromTable(alpha: number, k: number, v: number): number {
   if (alpha <= 0.01) return interpolateQ(Q_TABLE_01, k, v);
   return interpolateQ(Q_TABLE_05, k, v);
+}
+
+// ============================================================
+// توزیع studentized range — CDF عددی
+// P(Q ≤ q) = ∫₀^∞ f_S(s) · k ∫ φ(z)[Φ(z+qs) − Φ(z)]^{k−1} dz ds
+// با S = sqrt(χ²_ν/ν). این روش برای هر α و هر k کار می‌کند و
+// محدودیت جدول (k ≤ 10 و فقط دو سطح) را برمی‌دارد.
+// ============================================================
+function chiS(s: number, df: number): number {
+  if (s <= 0) return 0;
+  const a = df / 2;
+  return Math.exp(Math.LN2 + a * Math.log(a) - lnGamma(a) + (df - 1) * Math.log(s) - a * s * s);
+}
+
+/** k ∫ φ(z)[Φ(z+qs) − Φ(z)]^{k−1} dz — انتگرال سیمپسون روی z */
+function rangeProb(q: number, s: number, k: number, steps: number): number {
+  const lo = -8, hi = 8, h = (hi - lo) / steps;
+  let sum = 0;
+  for (let i = 0; i <= steps; i++) {
+    const z = lo + i * h;
+    const d = normalCDF(z + q * s) - normalCDF(z);
+    const f = normalPDF(z) * (d > 0 ? Math.pow(d, k - 1) : 0);
+    sum += i === 0 || i === steps ? f : i % 2 ? 4 * f : 2 * f;
+  }
+  return Math.min(1, Math.max(0, (k * sum * h) / 3));
+}
+
+/** P(Q ≤ q) برای k میانگین و v درجه آزادی خطا */
+export function studentizedRangeCDF(q: number, k: number, v: number): number {
+  if (!(q > 0)) return 0;
+  if (k < 2) return 1;
+  if (!isFinite(v) || v > 1e6) return rangeProb(q, 1, k, 400);
+  const sMax = v <= 4 ? 14 : 9;
+  const steps = 300, h = sMax / steps;
+  let sum = 0;
+  for (let i = 0; i <= steps; i++) {
+    const s = i * h;
+    const w = chiS(s, v);
+    const f = w > 1e-300 ? w * rangeProb(q, s, k, 240) : 0;
+    sum += i === 0 || i === steps ? f : i % 2 ? 4 * f : 2 * f;
+  }
+  return Math.min(1, Math.max(0, (sum * h) / 3));
+}
+
+const qCache = new Map<string, number>();
+
+/**
+ * مقدار بحرانی q در سطح alpha برای k میانگین و v درجه آزادی خطا.
+ * برخلاف جدول قدیمی، برای هر α (مثلاً سطوح دانکن) و هر k (بیش از ۱۰) درست است.
+ */
+export function qCritical(alpha: number, k: number, v: number): number {
+  const kk = Math.max(2, Math.round(k));
+  const vv = Math.max(1, v);
+  const key = `${alpha.toFixed(6)}|${kk}|${vv}`;
+  const hit = qCache.get(key);
+  if (hit !== undefined) return hit;
+  let lo = 0, hi = 40;
+  for (let i = 0; i < 48; i++) {
+    const mid = (lo + hi) / 2;
+    if (studentizedRangeCDF(mid, kk, vv) < 1 - alpha) lo = mid; else hi = mid;
+  }
+  const val = (lo + hi) / 2;
+  qCache.set(key, val);
+  return val;
 }

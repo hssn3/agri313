@@ -1,11 +1,42 @@
 /**
  * routes/analysis.ts — اندپوینت‌های کمکی
- * محاسبات اصلی client-side انجام می‌شود (localEngine.ts)
- * این route فقط parse CSV را پشتیبانی می‌کند
+ * محاسبات اصلی client-side انجام می‌شود (localEngine.ts)؛ این route فقط CSV را می‌خواند.
  */
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 
 const router = Router();
+
+const RESERVED = new Set(['rep', 'treatment', 'row', 'col', 'factora', 'factorb']);
+
+/**
+ * پارس CSV مطابق RFC 4180: پشتیبانی از فیلدهای داخل گیومه، "," داخل فیلد،
+ * گیومهٔ دوتایی ("") و خط‌پایان‌های LF/CRLF.
+ */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  const src = text.replace(/^\uFEFF/, '');
+
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+      continue;
+    }
+    if (ch === '"') { inQuotes = true; continue; }
+    if (ch === ',') { row.push(field); field = ''; continue; }
+    if (ch === '\r') continue;
+    if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; continue; }
+    field += ch;
+  }
+  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
 
 /**
  * POST /api/analysis/parse-csv
@@ -14,41 +45,47 @@ const router = Router();
  */
 router.post('/parse-csv', (req: Request, res: Response) => {
   try {
-    const { csv, traits } = req.body;
-    if (!csv) { res.status(400).json({ success: false, error: 'داده CSV ارسال نشده.' }); return; }
+    const { csv } = req.body as { csv?: string };
+    if (!csv || typeof csv !== 'string') {
+      res.status(400).json({ success: false, error: 'دادهٔ CSV ارسال نشده.' });
+      return;
+    }
+    const table = parseCsv(csv);
+    if (table.length < 2) {
+      res.status(400).json({ success: false, error: 'فایل CSV خالی است یا فقط سرستون دارد.' });
+      return;
+    }
 
-    const lines = (csv as string).trim().split('\n').map((l: string) => l.trim()).filter(Boolean);
-    if (lines.length < 2) { res.status(400).json({ success: false, error: 'فایل CSV خالی است.' }); return; }
+    const headers = table[0].map(h => h.trim());
+    const lower = headers.map(h => h.toLowerCase());
+    const idxOf = (key: string) => lower.indexOf(key);
 
-    const headers = lines[0].split(',').map((h: string) => h.trim().replace(/"/g, ''));
-    const rows = lines.slice(1).map((line: string, idx: number) => {
-      const cols = line.split(',').map((c: string) => c.trim().replace(/"/g, ''));
+    const rows = table.slice(1).map((cols, i) => {
       const values: Record<string, string> = {};
-      headers.forEach((h: string, i: number) => {
-        const lower = h.toLowerCase();
-        if (!['rep', 'treatment', 'row', 'col', 'factora', 'factorb'].includes(lower)) {
-          values[h] = cols[i] ?? '';
-        }
+      headers.forEach((h, k) => {
+        if (!RESERVED.has(h.toLowerCase())) values[h] = (cols[k] ?? '').trim();
       });
-      const get = (key: string) => {
-        const i = headers.findIndex((h: string) => h.toLowerCase() === key);
-        return i >= 0 ? cols[i] : undefined;
+      const num = (key: string): number | undefined => {
+        const idx = idxOf(key);
+        if (idx < 0) return undefined;
+        const v = parseInt((cols[idx] ?? '').trim(), 10);
+        return isNaN(v) ? undefined : v;
       };
       return {
-        id: `row_${idx}`,
-        rep: parseInt(get('rep') ?? '1') || 1,
-        treatment: get('treatment') ?? `T${idx + 1}`,
-        row: parseInt(get('row') ?? '0') || undefined,
-        col: parseInt(get('col') ?? '0') || undefined,
-        factorA: parseInt(get('factora') ?? '0') || undefined,
-        factorB: parseInt(get('factorb') ?? '0') || undefined,
+        id: `row_${i}`,
+        rep: num('rep') ?? 1,
+        treatment: idxOf('treatment') >= 0 ? (cols[idxOf('treatment')] ?? '').trim() : `T${i + 1}`,
+        row: num('row'),
+        col: num('col'),
+        factorA: num('factora'),
+        factorB: num('factorb'),
         values,
       };
     });
 
     res.json({ success: true, data: { rows, headers } });
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(400).json({ success: false, error: err?.message || 'خطا در خواندن CSV' });
   }
 });
 

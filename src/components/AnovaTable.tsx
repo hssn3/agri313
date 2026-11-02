@@ -49,7 +49,7 @@ export const AnovaTable: React.FC<Props> = ({ results }) => (
                       )}
                     </td>
                     <td className="px-4 py-2 text-center font-mono text-slate-500 text-xs">
-                      {s.pValue > 0 && s.pValue < 1 ? s.pValue.toFixed(4) : '-'}
+                      {s.fCalc > 0 ? (s.pValue < 0.0001 ? '<0.0001' : s.pValue.toFixed(4)) : '-'}
                     </td>
                   </tr>
                 );

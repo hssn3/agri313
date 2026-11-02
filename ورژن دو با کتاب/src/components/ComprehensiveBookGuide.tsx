@@ -1,0 +1,366 @@
+import React, { useState } from 'react';
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+type GuideTab = 'flowchart' | 'sections' | 'anova' | 'posthoc' | 'transforms' | 'software';
+
+export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => {
+  const [activeTab, setActiveTab] = useState<GuideTab>('flowchart');
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+        
+        {/* Header */}
+        <div className="px-6 py-4 bg-gradient-to-r from-emerald-800 via-teal-800 to-indigo-900 text-white flex items-center justify-between border-b border-emerald-700/50">
+          <div className="flex items-center gap-3">
+            <span className="text-3xl p-2 bg-white/10 rounded-2xl">📖</span>
+            <div>
+              <h2 className="text-lg sm:text-xl font-black">راهنمای جامع علمی و مرجع کتاب طرح‌های آزمایشی</h2>
+              <p className="text-xs text-emerald-200 mt-0.5">
+                تألیف دکتر سیدعلی پیغمبری — استاد گروه زراعت و اصلاح نباتات دانشگاه تهران (۴۲۲ صفحه)
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <a
+              href="/کتاب منبع/index.html"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition-colors"
+            >
+              📖 باز کردن کتاب دیجیتال
+            </a>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-lg leading-none transition-colors"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="flex gap-2 p-2 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 overflow-x-auto text-xs font-bold">
+          {[
+            { id: 'flowchart', label: '🗺️ فلوچارت انتخاب طرح', desc: 'راهنمای تصمیم‌گیری' },
+            { id: 'sections', label: '📚 نقشه ۱۱ بخش کتاب', desc: 'سرفصل‌ها و مثال‌ها' },
+            { id: 'anova', label: '🧮 کالبدشکافی شاخص‌های ANOVA', desc: 'CF، CV، EMS، F' },
+            { id: 'posthoc', label: '🏆 آزمون‌های مقایسه میانگین', desc: 'دانکن، توکی، LSD، دانت' },
+            { id: 'transforms', label: '🔄 داده گمشده و تبدیل‌ها', desc: 'فرمول یتس و ترانسفورماسیون' },
+            { id: 'software', label: '💻 راهنمای نرم‌افزارهای کتاب', desc: 'SAS، R، SPSS، MSTAT' },
+          ].map(t => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id as GuideTab)}
+              className={`px-4 py-2.5 rounded-xl whitespace-nowrap transition-all flex flex-col items-center gap-0.5 ${
+                activeTab === t.id
+                  ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-md border border-slate-200 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700/60'
+              }`}
+            >
+              <span className="font-bold">{t.label}</span>
+              <span className="text-[10px] opacity-75 font-normal">{t.desc}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-6 overflow-y-auto space-y-6 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+
+          {/* TAB 1: فلوچارت انتخاب طرح */}
+          {activeTab === 'flowchart' && (
+            <div className="space-y-6">
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl">
+                <h3 className="font-bold text-emerald-900 dark:text-emerald-200 text-base mb-1">
+                  🌳 درخت تصمیم‌گیری علمی برای انتخاب طرح آزمایشی کشاورزی
+                </h3>
+                <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                  بر اساس اصول کنترل موضعی (Local Control) و یکنواختی محیط آزمایشی (کتاب دکتر پیغمبری، بخش دوم، ص ۱۹-۲۶)
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-2xl border-2 border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 space-y-2">
+                  <div className="flex items-center gap-2 font-black text-blue-800 dark:text-blue-300">
+                    <span className="text-2xl">🌱</span>
+                    <span>۱. طرح کاملاً تصادفی (CRD)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>شرایط استفاده:</strong> هنگامی که محیط آزمایش کاملاً همگن و یکنواخت است (مانند آزمایشگاه، ژرمیناتور، گلخانه یکنواخت یا گلدانی).
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <strong>مزیت اصلی:</strong> بیشترین درجات آزادی برای خطا و امکان کار با تکرارهای نامساوی (ص ۲۹).
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl border-2 border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2">
+                  <div className="flex items-center gap-2 font-black text-emerald-800 dark:text-emerald-300">
+                    <span className="text-2xl">🌾</span>
+                    <span>۲. طرح بلوک‌های کامل تصادفی (RCBD)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>شرایط استفاده:</strong> وجود یک گرادیان ناهمگنی در مزرعه (مانند شیب زمین، شیب حاصلخیزی، رطوبت خاک یا مسیر آبیاری).
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <strong>قاعده کلیدی:</strong> بلوک‌ها عمود بر جهت گرادیان تغییرات ایجاد می‌شوند تا داخل هر بلوک حداکثر یکنواختی حاصل گردد (ص ۸۹).
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl border-2 border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-purple-950/20 space-y-2">
+                  <div className="flex items-center gap-2 font-black text-purple-800 dark:text-purple-300">
+                    <span className="text-2xl">🔲</span>
+                    <span>۳. طرح مربع لاتین (LSD)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>شرایط استفاده:</strong> وجود دو منبع ناهمگنی شناخته‌شده و عمود بر هم (مثلاً شیب زمین در راستای شمال-جنوب و مسیر جریان آب یا باد در راستای شرق-غرب).
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <strong>محدودیت:</strong> تعداد تیمارها = تعداد سطرها = تعداد ستون‌ها (معمولاً بین ۴ تا ۸ تیمار) (ص ۱۲۹).
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl border-2 border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 space-y-2">
+                  <div className="flex items-center gap-2 font-black text-amber-800 dark:text-amber-300">
+                    <span className="text-2xl">🔬</span>
+                    <span>۴. آزمایش‌های فاکتوریل (Factorial)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>شرایط استفاده:</strong> بررسی همزمان دو یا چند عامل (مانند کود نیتروژن × تاریخ کاشت) و مطالعه اثر متقابل (Interaction) میان آن‌ها (ص ۱۹۹).
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl border-2 border-rose-200 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/20 space-y-2 md:col-span-2">
+                  <div className="flex items-center gap-2 font-black text-rose-800 dark:text-rose-300">
+                    <span className="text-2xl">📐</span>
+                    <span>۵. طرح کرت‌های خردشده (Split-Plot)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <strong>شرایط استفاده:</strong> هنگامی که یکی از فاکتورها به کرت‌های بزرگتری نیاز دارد (مانند سیستم‌های آبیاری، شخم، سم‌پاشی هوایی یا ماشین‌آلات) و فاکتور دیگر (مانند ارقام یا کود) می‌تواند در کرت‌های کوچکتر پیاده شود.
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    <strong>ویژگی متمایز:</strong> دو خطای آزمایشی مجزا (خطای الف برای کرت اصلی و خطای ب برای کرت فرعی و اثر متقابل) با دقت بالاتر در کرت‌های فرعی (ص ۳۱۳).
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: نقشه ۱۱ بخش کتاب */}
+          {activeTab === 'sections' && (
+            <div className="space-y-4">
+              <p className="text-xs text-slate-500 font-bold mb-2">
+                فهرست کامل ۱۱ بخش تخصصی کتاب همراه با ارجاع دقیق به شماره صفحات:
+              </p>
+              <div className="space-y-3">
+                {[
+                  { part: 'بخش اول', pages: '۱ - ۱۸', title: 'مفاهیم پایه علم آمار', desc: 'تعاریف جامعه، نمونه، آماره، متغیر تصادفی، هیستوگرام، امید ریاضی، واریانس و انحراف معیار' },
+                  { part: 'بخش دوم', pages: '۱۹ - ۲۶', title: 'مبانی آزمایش‌های کشاورزی', desc: 'تیمار، تکرار، واحد آزمایشی (کرت)، صحت و دقت (Accuracy vs Precision)، منابع خطای آزمایشی' },
+                  { part: 'بخش سوم', pages: '۲۷ - ۸۶', title: 'طرح کاملاً تصادفی (CRD)', desc: 'مدل آماری، ANOVA متعادل و نامتعادل، روش‌های مقایسه میانگین، نمونه‌برداری در کرت و کدهای SAS' },
+                  { part: 'بخش چهارم', pages: '۸۷ - ۱۲۴', title: 'طرح بلوک‌های کامل تصادفی (RCBD)', desc: 'بلوک‌بندی، برآورد داده گمشده یتس، کارآیی نسبی RE% نسبت به CRD، داده‌های چند مشاهده‌ای' },
+                  { part: 'بخش پنجم', pages: '۱۲۵ - ۱۶۴', title: 'طرح مربع لاتین (LSD)', desc: 'قرعه‌کشی دوطرفه، مدل آماری، برآورد داده گمشده در مربع لاتین، سودمندی نسبی و تکرار مربعات' },
+                  { part: 'بخش ششم', pages: '۱۶۵ - ۱۷۰', title: 'تبدیل داده‌ها (Data Transformations)', desc: 'تبدیل رادیکالی، لگاریتمی، زاویه‌ای (آرک‌سینوس) و معکوس جهت همگن‌سازی واریانس‌ها' },
+                  { part: 'بخش هفتم', pages: '۱۷۱ - ۱۹۸', title: 'مقایسه‌های ارتوگونال و روندی', desc: 'کنتراست‌های مستقل خطی، تفکیک مجموع مربعات تیمار به ۱ درجه آزادی و چندجمله‌ای‌های متعامد' },
+                  { part: 'بخش هشتم', pages: '۱۹۹ - ۲۶۴', title: 'آزمایش‌های فاکتوریل (Factorial)', desc: 'اثرات ساده، اصلی و متقابل، آزمایش‌های ۲ به توان n، روش یتس و برش اثرات متقابل (Slice)' },
+                  { part: 'بخش نهم', pages: '۲۶۵ - ۲۹۰', title: 'منحنی‌های پاسخ و رگرسیون', desc: 'برازش رگرسیون خطی و درجه دوم، آزمون عدم برازش (Lack of Fit) و تعیین دوز بهینه مصرف کود' },
+                  { part: 'بخش دهم', pages: '۲۹۱ - ۳۱۲', title: 'اختلاط در آزمایش‌های فاکتوریل', desc: 'اختلاط کامل و ناقص در آزمایش‌های چندعاملی جهت کنترل تغییرات داخل بلوک' },
+                  { part: 'بخش یازدهم', pages: '۳۱۳ - ۳۵۸', title: 'طرح کرت‌های خردشده (Split-Plot)', desc: 'کرت‌های اصلی و فرعی، خطای الف و ب، خطاهای استاندارد ۴گانه مقایسه میانگین و کدهای SAS' },
+                ].map(b => (
+                  <div key={b.part} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-white">
+                        <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 rounded text-xs">{b.part}</span>
+                        <span>{b.title}</span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{b.desc}</p>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-slate-500 whitespace-nowrap">صص {b.pages}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: کالبدشکافی شاخص‌های ANOVA */}
+          {activeTab === 'anova' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <h4 className="font-bold text-indigo-600 dark:text-indigo-400">۱. فاکتور تصحیح (Correction Factor - CF)</h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    فرمول: <code className="font-mono bg-indigo-100 dark:bg-indigo-950 px-1 py-0.5 rounded">CF = G² / N</code>
+                  </p>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    نشان‌دهنده انحراف واریانس اثر میانگین کل از صفر است. این مقدار باید از تمام مجموع مربعات ناخالص کسر شود تا مجموع انحرافات خالص حول میانگین به دست آید (ص ۳۰).
+                  </p>
+                </div>
+
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <h4 className="font-bold text-emerald-600 dark:text-emerald-400">۲. ضریب تغییرات آزمایشی (CV%)</h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    فرمول: <code className="font-mono bg-emerald-100 dark:bg-emerald-950 px-1 py-0.5 rounded">CV% = (√MS_Error ÷ X̄) × 100</code>
+                  </p>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    مهم‌ترین شاخص دقت آزمایش در علوم کشاورزی:
+                    <br />• <strong>زیر ۱۰٪:</strong> دقت عالی آزمایش و یکنواختی کامل
+                    <br />• <strong>۱۰ تا ۲۰٪:</strong> دقت نرمال و قابل قبول مزرعه‌ای
+                    <br />• <strong>بالای ۲۰٪:</strong> خطای آزمایشی بالا (نیاز به بازنگری یا تبدیل داده)
+                  </p>
+                </div>
+
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <h4 className="font-bold text-amber-600 dark:text-amber-400">۳. امید ریاضی میانگین مربعات (EMS)</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    امید ریاضی نشان می‌دهد هر میانگین مربعات چه مؤلفه‌های واریانسی را تخمین می‌زند. مبنای انتخاب مخرج کسر F در تمام طرح‌ها بر اساس EMS تعیین می‌شود تا تنها اثر فرضیه مورد نظر در صورت کسر باقی بماند (ص ۳۳ و ص ۳۱۹).
+                  </p>
+                </div>
+
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <h4 className="font-bold text-purple-600 dark:text-purple-400">۴. آزمون F و سطوح معنی‌داری</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    نسبت F محاسبه‌شده با مقادیر بحرانی توزیع F در سطوح ۵٪ و ۱٪ مقایسه می‌شود:
+                    <br />• اگر <code className="font-mono">F &gt; F_0.01</code>: اختلاف بسیار معنی‌دار (** P &lt; 0.01)
+                    <br />• اگر <code className="font-mono">F &gt; F_0.05</code>: اختلاف معنی‌دار (* P &lt; 0.05)
+                    <br />• اگر <code className="font-mono">F &le; F_0.05</code>: عدم تفاوت معنی‌دار (ns)
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: آزمون‌های مقایسه میانگین */}
+          {activeTab === 'posthoc' && (
+            <div className="space-y-4">
+              <p className="text-xs text-slate-500 font-bold mb-1">
+                راهنمای انتخاب آزمون مقایسه میانگین تیمارها بر اساس بخش ۳-۷ کتاب (ص ۳۵-۴۲):
+              </p>
+              <div className="space-y-3">
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <h4 className="font-bold text-blue-700 dark:text-blue-300">۱. آزمون چند دامنه‌ای دانکن (Duncan's MRT)</h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    محبوب‌ترین آزمون در مقالات کشاورزی و باغبانی ایران. سطح معنی‌داری بر اساس فاصله میانگین‌ها (Span) تعدیل می‌شود. قدرت تفکیک بالاتری نسبت به توکی دارد و گروه‌بندی حروفی دقیقی ارائه می‌دهد (ص ۳۷).
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <h4 className="font-bold text-emerald-700 dark:text-emerald-300">۲. آزمون توکی (Tukey HSD)</h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    محافظه‌کارانه‌ترین آزمون با کنترل خطای خانواده‌ای (Family-wise Error Rate). برای همه مقایسه‌ها یک تفاوت بحرانی ثابت (HSD) محاسبه می‌کند (ص ۳۹).
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <h4 className="font-bold text-amber-700 dark:text-amber-300">۳. آزمون حداقل اختلاف معنی‌دار (LSD)</h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    حساس‌ترین آزمون با بالاترین توان آماری (کمترین احتمال خطای نوع دوم)، اما اگر تعداد تیمارها از ۵ بیشتر باشد، ریسک خطای نوع اول افزایش می‌یابد. فقط پس از معنی‌دار شدن F مجاز است (Protected LSD) (ص ۳۵).
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <h4 className="font-bold text-rose-700 dark:text-rose-300">۴. آزمون دانت (Dunnett's Test)</h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    تنها آزمونی که منحصراً برای مقایسه تیمارها با تیمار شاهد (Control) طراحی شده است و مقایسه‌های غیرضروری بین تیمارها را انجام نمی‌دهد (ص ۴۰).
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: داده گمشده و تبدیل‌ها */}
+          {activeTab === 'transforms' && (
+            <div className="space-y-4">
+              <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2">
+                <h4 className="font-bold text-amber-900 dark:text-amber-200 text-sm">برآورد داده گمشده با فرمول یتس (Yates)</h4>
+                <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                  اگر در مزرعه بر اثر آفت، سیل یا خطای انسانی یک کرت از بین برود، مقدار آن بر اساس فرمول یتس برآورد می‌شود و پس از برآورد، ۱ درجه آزادی از خطای آزمایشی و کل کسر می‌گردد:
+                </p>
+                <div className="font-mono bg-white dark:bg-black/30 p-2 rounded text-xs text-center font-bold" dir="ltr">
+                  RCBD: Y = (r·B + t·T - G') ÷ [(r-1)(t-1)]
+                </div>
+                <div className="font-mono bg-white dark:bg-black/30 p-2 rounded text-xs text-center font-bold" dir="ltr">
+                  LSD: Y = [r(R + C + T) - 2G'] ÷ [(r-1)(r-2)]
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2">
+                <h4 className="font-bold text-slate-800 dark:text-white text-xs">تبدیل‌های داده‌ها در صورت عدم نرمالی (بخش ششم، ص ۱۶۵):</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <strong className="text-emerald-600 dark:text-emerald-400">تبدیل رادیکالی (√):</strong>
+                    <p className="text-slate-500 mt-1">برای داده‌های شمارشی با توزیع پواسون (تعداد علف‌های هرز، آفت در بوته، تعداد کرت‌های سبز شده).</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <strong className="text-blue-600 dark:text-blue-400">تبدیل لگاریتمی (log):</strong>
+                    <p className="text-slate-500 mt-1">وقتی انحراف معیار متناسب با میانگین است و داده‌ها چولگی مثبت دارند.</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <strong className="text-purple-600 dark:text-purple-400">تبدیل زاویه‌ای (Arcsin √p):</strong>
+                    <p className="text-slate-500 mt-1">برای درصدها و نسبت‌ها با توزیع دو جمله‌ای (درصد جوانه‌زنی، درصد سن‌زدگی).</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <strong className="text-amber-600 dark:text-amber-400">تبدیل معکوس (1/Y):</strong>
+                    <p className="text-slate-500 mt-1">وقتی واریانس متناسب با توان چهارم میانگین است یا برای زمان وقوع پدیده (روز تا گلدهی).</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: راهنمای نرم‌افزارهای کتاب */}
+          {activeTab === 'software' && (
+            <div className="space-y-4">
+              <p className="text-xs text-slate-500 leading-relaxed">
+                دکتر سیدعلی پیغمبری در انتهای هر بخش از کتاب، برنامهٔ رسمی اجرای مثال‌های آن فصل را با نرم‌افزار <strong>SAS</strong> ارائه کرده‌اند. سامانه SmartAgri کدهای معادل را برای تمام طرح‌ها به صورت زنده ایجاد می‌کند:
+              </p>
+              <div className="space-y-3 font-mono text-xs">
+                <div className="p-3.5 bg-slate-900 text-slate-200 rounded-xl border border-slate-800 space-y-1">
+                  <div className="text-blue-400 font-bold font-sans">۱. ساختار اصلی برنامه SAS (PROC GLM):</div>
+                  <pre className="text-emerald-400 overflow-x-auto" dir="ltr">
+{`DATA EXPERIMENT;
+  INPUT rep trt $ yield;
+  CARDS;
+  ... داده‌ها ...
+  ;
+PROC GLM DATA=EXPERIMENT;
+  CLASS rep trt;
+  MODEL yield = rep trt;
+  MEANS trt / DUNCAN TUKEY LSD LINES;
+RUN;`}
+                  </pre>
+                </div>
+
+                <div className="p-3.5 bg-slate-900 text-slate-200 rounded-xl border border-slate-800 space-y-1">
+                  <div className="text-indigo-400 font-bold font-sans">۲. معادل در زبان برنامه‌نویسی R (پکیج agricolae):</div>
+                  <pre className="text-indigo-300 overflow-x-auto" dir="ltr">
+{`library(agricolae)
+model <- aov(yield ~ rep + trt, data=mydata)
+summary(model)
+duncan.test(model, "trt", alpha=0.05, console=TRUE)`}
+                  </pre>
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-3.5 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500">
+          <span>کتاب «طرح‌های آزمایشی در علوم کشاورزی» — انتشارات دانشگاه تهران</span>
+          <button
+            onClick={onClose}
+            className="px-5 py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold transition-all hover:scale-105"
+          >
+            بستن راهنما
+          </button>
+        </div>
+
+      </div>
+    </div>
+  );
+};

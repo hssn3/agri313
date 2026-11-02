@@ -7,22 +7,25 @@ import { AnovaTable } from '../components/AnovaTable';
 import { MeanComparisonTable } from '../components/MeanComparisonTable';
 import { Visualizations } from '../components/Visualizations';
 import { FinalReport } from '../components/FinalReport';
+import { TutorPanel } from '../components/TutorPanel';
+import { buildTutorReport } from '../engine/tutor';
 
 interface Props {
   data: DataRow[];
   config: ExperimentalConfig;
   designType: DesignType;
   onBack: () => void;
-  onAnalysisDone?: (result: AnalysisResult) => void;
+  onAnalysisDone?: (result: AnalysisResult, data: DataRow[]) => void;
 }
 
-type Tab = 'descriptive' | 'anova' | 'comparison' | 'charts' | 'report';
+type Tab = 'descriptive' | 'anova' | 'comparison' | 'charts' | 'report' | 'tutor';
 
 const TABS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'descriptive', label: 'آمار توصیفی', emoji: '📋' },
   { id: 'anova', label: 'تجزیه واریانس', emoji: '📊' },
   { id: 'comparison', label: 'مقایسه میانگین', emoji: '🏆' },
   { id: 'charts', label: 'نمودارها', emoji: '📈' },
+  { id: 'tutor', label: 'آموزش و تفسیر', emoji: '🎓' },
   { id: 'report', label: 'گزارش نهایی', emoji: '📄' },
 ];
 
@@ -34,6 +37,10 @@ export const AnalysisPage: React.FC<Props> = ({ data, config, designType, onBack
   const [activeTab, setActiveTab] = useState<Tab>('descriptive');
 
   const descriptiveStats = StatsEngine.calculateStats(currentData, config.traits);
+  const tutorReport = React.useMemo(
+    () => (result ? buildTutorReport({ designType, config, result, method }) : null),
+    [result, designType, config, method],
+  );
 
   const handleTransform = useCallback((trait: string, type: 'log' | 'sqrt' | 'arcsin') => {
     const newData = StatsEngine.transformData(currentData, trait, type);
@@ -47,7 +54,7 @@ export const AnalysisPage: React.FC<Props> = ({ data, config, designType, onBack
       const r = runLocalAnalysis({ data: currentData, traits: config.traits, designType, config, method });
       setResult(r);
       setActiveTab('anova');
-      onAnalysisDone?.(r);
+      onAnalysisDone?.(r, currentData);
     } catch (err: any) {
       alert('خطا در محاسبات: ' + err.message);
     } finally {
@@ -113,6 +120,9 @@ export const AnalysisPage: React.FC<Props> = ({ data, config, designType, onBack
         )}
         {activeTab === 'charts' && result && (
           <Visualizations result={result} />
+        )}
+        {activeTab === 'tutor' && result && tutorReport && (
+          <TutorPanel report={tutorReport} />
         )}
         {activeTab === 'report' && result && (
           <FinalReport designType={designType} config={config} result={result} />

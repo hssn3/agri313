@@ -1,123 +1,78 @@
-# 🌱 SmartAgri Analyze
+# 🌱 SmartAgri Analyze v1.2.0
 
-پلتفرم هوشمند تحلیل آماری طرح‌های آزمایشی کشاورزی — **مستقل از اینترنت، بدون نیاز به AI API**
+پلتفرم تحلیل آماری طرح‌های آزمایشی کشاورزی — **مستقل از اینترنت، بدون AI API، با محاسبات کاملاً محلی**
 
 ## قابلیت‌ها
 
-- **۵ طرح آزمایشی:** CRD، RCBD، LSD، فاکتوریل، کرت‌های خرد شده
-- **ANOVA کامل** با جداول F دقیق (محاسبه عددی نه جدول ثابت)
-- **مقایسه میانگین:** Duncan، Tukey HSD، LSD
-- **آزمون نرمالیته** Shapiro-Wilk واقعی
-- **همبستگی پیرسون** + **رگرسیون خطی**
-- **Import** از CSV | **Export** به Excel و PDF
-- **تفسیر فارسی** rule-based بدون AI
-- **پنل ادمین** (stub برای توسعه آینده)
+- **۵ طرح آزمایشی:** CRD، RCBD، مربع لاتین (LSD)، فاکتوریل، کرت‌های خردشده
+- **ANOVA کامل** با جداول F دقیق (محاسبهٔ عددی، نه جدول ثابت)
+- **مقایسهٔ میانگین:** Duncan، Tukey HSD، LSD — با حروف گروه‌بندی استاندارد (الگوریتم کلیک ماکسیمال)
+- **آزمون نرمالیتهٔ Shapiro–Wilk** با الگوریتم Royston (AS R94) — معتبر از n=3 تا 5000
+- **همبستگی پیرسون** و **رگرسیون خطی** با مدیریت دادهٔ خالی (pairwise complete)
+- **اعتبارسنجی داده** پیش از تحلیل: تعداد مشاهده، تکرارها، سلول‌های خالی، ساختار مربع لاتین
+- **Import از CSV** (با پشتیبانی گیومه/ویرگول داخل فیلد) و **Export به Excel** و چاپ/PDF
+- **تاریخچهٔ پروژه‌ها** در localStorage با به‌روزرسانی رکورد (بدون تکرار)
+- **تفسیر فارسی** rule-based
 
-## اجرای محلی (Development)
+## اجرای محلی
 
 ```bash
-# نصب dependencies
 npm install
 
-# اجرای همزمان frontend + backend
-npm run dev:all
-# یا جداگانه:
-npm run dev          # Vite frontend → localhost:5173
-npm run server:dev   # Express backend → localhost:3000
+npm run dev:all      # frontend (5173) + backend (3000) با هم
+npm run dev          # فقط Vite
+npm run server:dev   # فقط Express
 ```
 
-## Build برای Production
+## Build و اجرا
 
 ```bash
-# Frontend build (Vite)
-npm run build        # auto bump version + compile + build → dist/
-
-# Server compile (فقط server، بدون engine)
-npx tsc -p tsconfig.server.json  # → dist-server/
-
-# اجرا
-npm start            # مستقیم: node dist-server/server/index.js
+npm run build        # typecheck + build فرانت → dist/
+npm run server:build # کامپایل سرور → dist-server/index.js
+npm start            # node dist-server/index.js
 ```
 
-## اجرا با PM2 (Windows Server)
+## تست
+
+```bash
+npm test             # ۲۷ تست موتور آماری (tsx --test)
+npm run test:api     # ۱۲ تست یکپارچهٔ بک‌اند (سرور را خودش بالا می‌آورد)
+npm run test:e2e     # اجرای ۵ طرح در Chrome واقعی (نیازمند puppeteer-core و یک سرور روی 3111)
+npm run test:all     # موتور + API
+```
+
+مرجع‌های آماری تست‌ها به‌صورت مستقل با پایتون (`ref_calc.py`) محاسبه شده‌اند.
+
+## اجرا با PM2 (ویندوز/لینوکس)
 
 ```powershell
-# نصب PM2
 npm install -g pm2
-
-# شروع سرویس
 pm2 start ecosystem.config.cjs
 pm2 save
-
-# مانیتورینگ
-pm2 status
 pm2 logs smartagri
-pm2 monit
-
-# Restart بعد از تغییرات
-pm2 restart smartagri
 ```
 
-## Deploy روی Railway
+`ecosystem.config.cjs` مسیرها را نسبی می‌گیرد؛ نیازی به ویرایش مسیر نیست.
 
-1. پروژه را به GitHub push کنید
-2. در Railway: **New Project → Deploy from GitHub**
-3. Railway خودکار Dockerfile را detect می‌کند
-4. متغیر `PORT=3000` را تنظیم کنید
-5. آدرس تولید شده را باز کنید ✅
+## متغیرهای محیطی
 
-## Deploy روی Ubuntu Server
+| متغیر | پیش‌فرض | توضیح |
+|---|---|---|
+| `PORT` | `3000` | پورت سرور |
+| `CLIENT_ORIGIN` | — | فقط برای اجرای جداگانهٔ فرانت (CORS)؛ چند مقدار با ویرگول |
+| `ADMIN_TOKEN` | — | فعال‌سازی مسیرهای `/api/admin`؛ بدون آن پنل مدیریت بسته است (503) |
 
-```bash
-# نصب Node.js 20
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-# clone و build
-git clone <repo-url> /opt/smartagri
-cd /opt/smartagri
-npm install --production
-npm run build
-npx tsc -p tsconfig.server.json
-
-# اجرا با PM2
-npm install -g pm2
-pm2 start dist-server/server/index.js --name smartagri
-pm2 save && pm2 startup
-```
-
-## ساختار پروژه
+## ساختار
 
 ```
-src/
-  engine/          # موتور محاسباتی (بدون وابستگی UI)
-    distributions.ts  # F, t, q, Normal distributions
-    statsEngine.ts    # ANOVA, post-hoc, correlation, regression
-    interpreter.ts    # تفسیر rule-based فارسی
-  components/      # React components
-  pages/           # صفحات اصلی
-  services/        # ارتباط با backend
-  types/           # TypeScript types
-server/
-  index.ts         # Express server
-  routes/          # API endpoints
-  middleware/      # Auth middleware (stub)
+src/          فرانت‌اند React + TypeScript (موتور آماری در src/engine)
+server/       Express (CSV، Excel، health)
+tests/        تست‌های موتور، API و E2E
+scripts/      ابزار نسخه‌گذاری
 ```
 
-## ویژگی‌های v1.1.0 🎉
+## نکته‌ها
 
-- ✅ **پاکسازی داده‌های پیش‌فرض** — جداول با فیلدهای خالی شروع می‌شوند
-- ✅ **تاریخچه پروژه‌ها** — ذخیره خودکار هر تحلیل در localStorage با جستجو و بازگشایی
-- ✅ **دکمه تولید داده نمونه** — داده واقعی از Gomez&Gomez، Steel&Torrie، Cochran&Cox
-- ✅ **نقشه راه امکانات** — جدول ۲۵ امکان آینده با فیلتر دسته/اولویت
-- ✅ **Changelog خودکار** — هر build نسخه را بالا می‌برد
-
-## نقشه راه آینده (۲۵ امکان)
-
-برای مشاهده لیست کامل، در برنامه روی دکمه **🗺️ نقشه راه امکانات** کلیک کنید:
-
-- **آماری پیشرفته:** تحلیل پایداری، آزمون‌های ناپارامتری، PCA، مدیریت داده گمشده
-- **طرح‌های جدید:** Augmented، Alpha، Strip-Plot
-- **نمودارها:** Interaction Plot، Error Bar با حروف گروه‌بندی، Q-Q Plot
-- **گزارش:** Import XLSX مستقیم، خروجی Word، قالب APA/JAST
-- **سیستم:** احراز هویت JWT، اشتراک و توکن، ذخیره Cloud، API عمومی
+- همهٔ محاسبات در مرورگر انجام می‌شود؛ دادهٔ پژوهشی از دستگاه خارج نمی‌شود.
+- پنل مدیریت در این نسخه پایگاه داده ندارد؛ عملیات نوشتن با 501 پاسخ می‌دهد.
+- آزمون‌های E2E به `puppeteer-core` و Chrome نصب‌شده نیاز دارند.

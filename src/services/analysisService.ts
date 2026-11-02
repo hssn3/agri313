@@ -1,26 +1,10 @@
 /**
- * analysisService.ts — ارتباط با backend API
+ * analysisService.ts — ارتباط با backend (فقط اندپوینت‌های واقعی)
+ * محاسبات آماری سمت مرورگر انجام می‌شود (localEngine.ts)؛ سرور فقط CSV و Excel را می‌داند.
  */
-import type { DataRow, ExperimentalConfig, DesignType, ComparisonMethod, AnalysisResult } from '../types';
+import type { DataRow, ExperimentalConfig, DesignType, AnalysisResult } from '../types';
 
 const BASE = '/api';
-
-export async function runAnalysis(params: {
-  data: DataRow[];
-  traits: string[];
-  designType: DesignType;
-  config: ExperimentalConfig;
-  method: ComparisonMethod;
-}): Promise<AnalysisResult> {
-  const res = await fetch(`${BASE}/analysis/run`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
-  const json = await res.json();
-  if (!json.success) throw new Error(json.error || 'خطا در تحلیل');
-  return json.data;
-}
 
 export async function parseCSV(csv: string, traits: string[]): Promise<{ rows: DataRow[]; headers: string[] }> {
   const res = await fetch(`${BASE}/analysis/parse-csv`, {

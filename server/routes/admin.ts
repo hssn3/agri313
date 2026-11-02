@@ -1,21 +1,22 @@
 /**
- * routes/admin.ts — پنل ادمین (stub برای آینده)
+ * routes/admin.ts — پنل مدیریت (حداقلی و صادقانه)
+ * هیچ پایگاه داده‌ای در این نسخه وجود ندارد؛ بنابراین:
+ *  - فهرست کاربران خالی است و صریحاً همین را برمی‌گرداند
+ *  - عملیات نوشتن (PUT/DELETE) با 501 پاسخ می‌دهد تا کاربر فکر نکند ذخیره شده
  */
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 router.use(requireAdmin);
 
-// در آینده: اتصال به DB واقعی
-const mockUsers = [
-  { id: '1', email: 'admin@smartagri.ir', name: 'مدیر سیستم', role: 'admin', isActive: true, tokensUsed: 0, tokensLimit: 999999, createdAt: new Date().toISOString() },
-  { id: '2', email: 'test@example.com', name: 'کاربر آزمایشی', role: 'user', isActive: true, tokensUsed: 5, tokensLimit: 100, createdAt: new Date().toISOString() },
-];
-
 /** GET /api/admin/users */
 router.get('/users', (_req: Request, res: Response) => {
-  res.json({ success: true, data: mockUsers });
+  res.json({
+    success: true,
+    data: [],
+    message: 'در این نسخه کاربران در پایگاه داده ذخیره نمی‌شوند؛ تحلیل‌ها محلی و بدون حساب کاربری است.',
+  });
 });
 
 /** GET /api/admin/stats */
@@ -23,26 +24,23 @@ router.get('/stats', (_req: Request, res: Response) => {
   res.json({
     success: true,
     data: {
-      totalUsers: mockUsers.length,
-      activeUsers: mockUsers.filter(u => u.isActive).length,
+      totalUsers: 0,
+      activeUsers: 0,
       totalAnalyses: 0,
-      systemVersion: '1.0.0',
+      systemVersion: '1.2.0',
+      storage: 'localStorage (سمت مرورگر)',
     },
   });
 });
 
-/** PUT /api/admin/users/:id — ویرایش کاربر */
-router.put('/users/:id', (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { isActive, tokensLimit, role } = req.body;
-  // TODO: ذخیره در DB
-  res.json({ success: true, message: `کاربر ${id} به‌روزرسانی شد. (stub)`, data: { id, isActive, tokensLimit, role } });
+/** PUT /api/admin/users/:id */
+router.put('/users/:id', (_req: Request, res: Response) => {
+  res.status(501).json({ success: false, error: 'مدیریت کاربران در این نسخه پیاده‌سازی نشده است.' });
 });
 
 /** DELETE /api/admin/users/:id */
-router.delete('/users/:id', (req: Request, res: Response) => {
-  const { id } = req.params;
-  res.json({ success: true, message: `کاربر ${id} حذف شد. (stub)` });
+router.delete('/users/:id', (_req: Request, res: Response) => {
+  res.status(501).json({ success: false, error: 'مدیریت کاربران در این نسخه پیاده‌سازی نشده است.' });
 });
 
 export default router;

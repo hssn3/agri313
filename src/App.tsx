@@ -13,7 +13,7 @@ import { DESIGNS as DESIGN_LIST } from './constants';
 
 type AppView = 'HOME' | 'CONFIG' | 'TABLE' | 'ANALYSIS' | 'ADMIN' | 'HISTORY';
 
-const APP_VERSION = (window as any).__APP_VERSION__ ?? '1.1.0';
+const APP_VERSION = (window as any).__APP_VERSION__ ?? '1.3.0';
 
 const App: React.FC = () => {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -24,6 +24,7 @@ const App: React.FC = () => {
   const [lastResult, setLastResult] = useState<AnalysisResult | null>(null);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [projectCount, setProjectCount] = useState(0);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -37,15 +38,18 @@ const App: React.FC = () => {
 
   const handleDesignSelect = (id: string) => {
     setSelectedDesign(id as DesignType);
+    setActiveProjectId(null);
+    setLastResult(null);
     setView('CONFIG');
     scrollTop();
   };
 
   // ذخیره نتیجه تحلیل در history
+  // ذخیرهٔ نتیجه: بار اول رکورد جدید، اجراهای بعدی همان رکورد به‌روزرسانی می‌شود
   const handleAnalysisDone = useCallback((result: AnalysisResult, data: DataRow[], cfg: ExperimentalConfig, design: DesignType) => {
     setLastResult(result);
     const designInfo = DESIGN_LIST.find(d => d.id === design);
-    HistoryStore.save({
+    const payload = {
       title: cfg.researchTitle || `${designInfo?.title ?? design} — ${new Date().toLocaleDateString('fa-IR')}`,
       designType: design,
       designTitle: designInfo?.title ?? design,
@@ -53,13 +57,20 @@ const App: React.FC = () => {
       config: cfg,
       data,
       result,
-    });
+    };
+    if (activeProjectId) {
+      HistoryStore.update(activeProjectId, payload);
+    } else {
+      const rec = HistoryStore.save(payload);
+      setActiveProjectId(rec.id);
+    }
     setHistoryRefresh(n => n + 1);
-  }, []);
+  }, [activeProjectId]);
 
   // بارگذاری پروژه از history
   const handleLoadProject = (record: ProjectRecord) => {
     setSelectedDesign(record.designType);
+    setActiveProjectId(record.id);
     setConfig(record.config);
     setTableData(record.data);
     setLastResult(record.result);
@@ -224,6 +235,7 @@ const App: React.FC = () => {
             designType={selectedDesign}
             config={config}
             onBack={() => { setView('CONFIG'); scrollTop(); }}
+            onConfigChange={setConfig}
             onStartAnalysis={(d) => { setTableData(d); setView('ANALYSIS'); scrollTop(); }}
           />
         )}
@@ -235,7 +247,7 @@ const App: React.FC = () => {
             config={config}
             designType={selectedDesign}
             onBack={() => { setView('TABLE'); scrollTop(); }}
-            onAnalysisDone={(result) => handleAnalysisDone(result, tableData, config, selectedDesign)}
+            onAnalysisDone={(result, liveData) => handleAnalysisDone(result, liveData, config, selectedDesign)}
           />
         )}
 

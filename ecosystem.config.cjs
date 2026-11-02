@@ -1,9 +1,10 @@
+// PM2 config — مسیرها نسبی و مستقل از نام کاربری ویندوز
 module.exports = {
   apps: [
     {
       name: 'smartagri',
-      script: 'dist-server/server/index.js',
-      cwd: 'C:\\Users\\Administrator\\Desktop\\محاسبه-هوشمند-طرح_های-کشاورزی',
+      script: 'dist-server/index.js',
+      cwd: __dirname,
       instances: 1,
       autorestart: true,
       watch: false,

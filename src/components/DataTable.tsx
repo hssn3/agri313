@@ -7,7 +7,61 @@ interface Props {
   designType: DesignType;
   config: ExperimentalConfig;
   onBack: () => void;
+  onConfigChange?: (config: ExperimentalConfig) => void;
   onStartAnalysis: (data: DataRow[]) => void;
+}
+
+/**
+ * پارس CSV مطابق RFC 4180 (گیومه، ویرگول داخل فیلد، "" و LF/CRLF).
+ * فقط وقتی استفاده می‌شود که سرور در دسترس نباشد.
+ */
+function parseCsvClient(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], field = '', inQuotes = false;
+  const src = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else inQuotes = false; }
+      else field += ch;
+      continue;
+    }
+    if (ch === '"') { inQuotes = true; continue; }
+    if (ch === ',') { row.push(field); field = ''; continue; }
+    if (ch === '\r') continue;
+    if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; continue; }
+    field += ch;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+
+function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
+  const table = parseCsvClient(text);
+  if (table.length < 2) throw new Error('فایل CSV خالی است');
+  const headers = table[0].map(h => h.trim());
+  const lower = headers.map(h => h.toLowerCase());
+  const idx = (k: string) => lower.indexOf(k);
+  const at = (cols: string[], k: string) => (idx(k) >= 0 ? (cols[idx(k)] ?? '').trim() : '');
+  const num = (cols: string[], k: string) => { const v = parseInt(at(cols, k), 10); return isNaN(v) ? undefined : v; };
+
+  return table.slice(1).map((cols, i) => {
+    const values: Record<string, string> = {};
+    config.traits.forEach(t => {
+      const k = lower.indexOf(t.toLowerCase());
+      values[t] = k >= 0 ? (cols[k] ?? '').trim() : '';
+    });
+    return {
+      id: `csv_${i}`,
+      rep: num(cols, 'rep') ?? 1,
+      treatment: at(cols, 'treatment') || `T${i + 1}`,
+      row: num(cols, 'row'),
+      col: num(cols, 'col'),
+      factorA: num(cols, 'factora'),
+      factorB: num(cols, 'factorb'),
+      values,
+    };
+  });
 }
 
 function generateRows(designType: DesignType, config: ExperimentalConfig): DataRow[] {
@@ -52,7 +106,7 @@ function generateRows(designType: DesignType, config: ExperimentalConfig): DataR
   return rows;
 }
 
-export const DataTable: React.FC<Props> = ({ designType, config, onBack, onStartAnalysis }) => {
+export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfigChange, onStartAnalysis }) => {
   const [rows, setRows] = useState<DataRow[]>(() => generateRows(designType, config));
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
@@ -69,6 +123,9 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onStart
         config.traits.map(t => [t, r.values[t] ?? r.values[Object.keys(r.values)[config.traits.indexOf(t)]] ?? ''])
       ),
     }));
+    // ساختار طرح (تعداد تیمار/تکرار/فاکتورها) از نمونه گرفته می‌شود،
+    // ولی صفات انتخابی کاربر حفظ می‌شوند تا ستون‌های جدول عوض نشوند
+    onConfigChange?.({ ...sample.config, traits: config.traits });
     setRows(mappedRows);
     setShowSampleInfo(true);
     setTimeout(() => setShowSampleInfo(false), 4000);
@@ -83,49 +140,27 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onStart
     if (!file) return;
     setImporting(true); setImportError('');
     try {
-      const text = await file.text();
-      let csv = text;
-      // اگر xlsx باشه باید XLSX کتابخانه parse کنه - فعلاً CSV
       if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
-        setImportError('فایل Excel مستقیماً قابل import نیست. لطفاً فایل را به CSV تبدیل کنید یا از جدول زیر استفاده کنید.');
-        setImporting(false); return;
+        setImportError('فایل Excel مستقیماً قابل import نیست؛ در اکسل «Save as → CSV UTF-8» را انتخاب کنید یا داده را در جدول زیر وارد کنید.');
+        return;
       }
-      const result = await parseCSV(csv, config.traits);
-      // map به DataRow
-      const mapped: DataRow[] = result.rows.map((r: any, i: number) => ({
-        ...r,
-        id: `imported_${i}`,
-        values: Object.fromEntries(config.traits.map(t => [t, r.values[t] ?? r.values[t.toLowerCase()] ?? ''])),
-      }));
-      setRows(mapped);
-    } catch (err: any) {
-      // fallback: parse CSV در client
+      const text = await file.text();
+      let imported: DataRow[];
       try {
-        const text = await file.text();
-        const lines = text.trim().split('\n');
-        const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-        const parsed: DataRow[] = lines.slice(1).map((line, i) => {
-          const cols = line.split(',').map(c => c.trim().replace(/"/g, ''));
-          const vals: Record<string, string> = {};
-          config.traits.forEach(t => {
-            const idx = headers.findIndex(h => h.toLowerCase() === t.toLowerCase());
-            vals[t] = idx >= 0 ? cols[idx] : '';
-          });
-          return {
-            id: `csv_${i}`,
-            rep: parseInt(cols[headers.findIndex(h => h.toLowerCase() === 'rep')] || '1'),
-            treatment: cols[headers.findIndex(h => h.toLowerCase() === 'treatment')] || `T${i + 1}`,
-            row: parseInt(cols[headers.findIndex(h => h.toLowerCase() === 'row')] || '0') || undefined,
-            col: parseInt(cols[headers.findIndex(h => h.toLowerCase() === 'col')] || '0') || undefined,
-            factorA: parseInt(cols[headers.findIndex(h => h.toLowerCase() === 'factora')] || '0') || undefined,
-            factorB: parseInt(cols[headers.findIndex(h => h.toLowerCase() === 'factorb')] || '0') || undefined,
-            values: vals,
-          };
-        });
-        setRows(parsed);
+        const result = await parseCSV(text, config.traits);
+        imported = result.rows.map((r: any, i: number) => ({
+          ...r,
+          id: `imported_${i}`,
+          values: Object.fromEntries(config.traits.map(t => [t, r.values?.[t] ?? r.values?.[t.toLowerCase()] ?? ''])),
+        }));
       } catch {
-        setImportError('خطا در خواندن فایل: ' + err.message);
+        // سرور در دسترس نیست → پارس محلی
+        imported = rowsFromCsv(text, config);
       }
+      if (!imported.length) throw new Error('هیچ ردیفی خوانده نشد');
+      setRows(imported);
+    } catch (err: any) {
+      setImportError('خطا در خواندن فایل: ' + (err?.message ?? 'نامشخص'));
     } finally {
       setImporting(false);
       e.target.value = '';
@@ -133,7 +168,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onStart
   };
 
   const validate = () => {
-    const empty = rows.some(r => config.traits.some(t => r.values[t].trim() === '' || isNaN(parseFloat(r.values[t]))));
+    const empty = rows.some(r => config.traits.some(t => (r.values[t] ?? '').trim() === '' || isNaN(parseFloat(r.values[t]))));
     if (empty) return confirm('برخی سلول‌ها خالی یا غیرعددی هستند. آیا می‌خواهید ادامه دهید؟');
     return true;
   };

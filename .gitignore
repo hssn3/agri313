@@ -13,6 +13,8 @@ dist-server/
 # Logs
 *.log
 logs/
+shots/
+tests/*.out.*
 npm-debug.log*
 
 # OS

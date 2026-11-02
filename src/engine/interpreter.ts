@@ -68,7 +68,7 @@ export function interpretAnova(anova: AnovaResult, designType: DesignType): stri
       ? 'در سطح احتمال یک درصد (p < 0.01) معنی‌دار'
       : src.significance === '*'
         ? 'در سطح احتمال پنج درصد (p < 0.05) معنی‌دار'
-        : 'معنی‌دار نبود (p > 0.05)';
+        : 'غیرمعنی‌دار (p > 0.05)';
 
     const fText = `F محاسبه‌شده = ${src.fCalc.toFixed(3)}`;
     const fTabText = `F جدولی (0.05) = ${src.fTab05.toFixed(3)}، F جدولی (0.01) = ${src.fTab01.toFixed(3)}`;
