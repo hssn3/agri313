@@ -29,7 +29,7 @@ router.get('/status', optionalAuth, (req: AuthRequest, res: Response) => {
       message: req.user
         ? `خوش آمدید ${req.user.name}`
         : settings.accessMode === 'token'
-          ? 'حالت اشتراک با توکن فعال است (اجرای مثال‌های کتاب و مطالعه کتاب رایگان است).'
+          ? 'حالت اشتراک با توکن فعال است (اجرای داده‌های نمونه رایگان است).'
           : 'سیستم در حالت دسترسی آزاد است.',
     },
   });

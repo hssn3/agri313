@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { AnovaResult } from '../types/index.js';
+import { useBookRef, BookRefLink } from '../contexts/BookRefContext';
 
 interface Props { results: Record<string, AnovaResult> }
 
@@ -10,6 +11,7 @@ const SIG_BADGE: Record<string, string> = {
 };
 
 export const AnovaTable: React.FC<Props> = ({ results }) => {
+  const { showBookRef } = useBookRef();
   const [showFormulaSteps, setShowFormulaSteps] = useState<Record<string, boolean>>({});
 
   const toggleFormulas = (traitName: string) => {
@@ -18,9 +20,14 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h3 className="text-xl font-black text-slate-800 dark:text-white flex items-center gap-2">
-          📊 جدول تجزیه واریانس (ANOVA) — بر اساس کتاب دکتر سیدعلی پیغمبری
+          <span>📊 جدول تجزیه واریانس (ANOVA)</span>
+          {showBookRef && (
+            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              — بر اساس کتاب دکتر سیدعلی پیغمبری
+            </span>
+          )}
         </h3>
       </div>
 
@@ -28,14 +35,12 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
         const isFormulasOpen = !!showFormulaSteps[res.traitName];
         return (
           <div key={res.traitName} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-            {/* هدر صفت و شاخص‌های کلیدی کتاب */}
+            {/* هدر صفت و شاخص‌های کلیدی */}
             <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-black text-slate-800 dark:text-white text-base">صفت: {res.traitName}</span>
                 {res.bookCitation && (
-                  <span className="text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-200 font-bold">
-                    📖 {res.bookCitation}
-                  </span>
+                  <BookRefLink label={res.bookCitation} page={res.bookPage} />
                 )}
               </div>
 
@@ -66,8 +71,18 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
                   </span>
                 )}
                 {res.relativeEfficiency != null && (
-                  <span className="px-2.5 py-1 bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 rounded-lg border border-amber-300 font-mono font-bold" title="کارآیی نسبی بلوک نسبت به طرح کاملاً تصادفی">
+                  <span className="px-2.5 py-1 bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 rounded-lg border border-amber-300 font-mono font-bold" title="کارآیی نسبی طرح نسبت به طرح پایه">
                     کارآیی نسبی (RE): {res.relativeEfficiency.toFixed(1)}%
+                  </span>
+                )}
+                {res.relativeEfficiencyCol != null && (
+                  <span className="px-2.5 py-1 bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 rounded-lg border border-amber-200 font-mono" title="کارآیی نسبی مربع لاتین نسبت به RCBD ستونی">
+                    RE(ستونی): {res.relativeEfficiencyCol.toFixed(1)}%
+                  </span>
+                )}
+                {res.relativeEfficiencyCrd != null && (
+                  <span className="px-2.5 py-1 bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 rounded-lg border border-amber-200 font-mono" title="کارآیی نسبی مربع لاتین نسبت به CRD">
+                    RE(CRD): {res.relativeEfficiencyCrd.toFixed(1)}%
                   </span>
                 )}
               </div>
@@ -75,12 +90,23 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
 
             {/* هشدار داده گمشده برآورد شده */}
             {res.missingPlot && (
-              <div className="px-5 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="px-5 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold">⚠️ برآورد مشاهده گمشده یتس:</span>
-                  <span>تیمار {res.missingPlot.treatment} در بلوک {res.missingPlot.rep} با مقدار برآوردی <strong>{res.missingPlot.estimatedValue}</strong> جایگزین و ۱ درجه آزادی کسر شد.</span>
+                  <span>
+                    تیمار {res.missingPlot.treatment}
+                    {res.missingPlot.row != null && res.missingPlot.col != null
+                      ? ` (ردیف ${res.missingPlot.row}، ستون ${res.missingPlot.col})`
+                      : res.missingPlot.rep != null
+                        ? ` در بلوک ${res.missingPlot.rep}`
+                        : ''}
+                    {' '}با مقدار برآوردی <strong>{res.missingPlot.estimatedValue}</strong> جایگزین و ۱ درجه آزادی کسر شد.
+                  </span>
+                  {res.missingPlot.bookNote && (
+                    <BookRefLink label={res.missingPlot.bookNote} page={res.missingPlot.bookPage} />
+                  )}
                 </div>
-                <span className="font-mono bg-white/60 dark:bg-black/20 px-2 py-0.5 rounded">{res.missingPlot.formula}</span>
+                <span className="font-mono bg-white/60 dark:bg-black/20 px-2 py-0.5 rounded" dir="ltr">{res.missingPlot.formula}</span>
               </div>
             )}
 
@@ -92,7 +118,7 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
                   className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:text-indigo-900 transition-colors"
                 >
                   <span>{isFormulasOpen ? '▼' : '◀'}</span>
-                  <span>📐 مشاهده مراحل دقیق محاسبات و جای‌گذاری عددی فرمول‌های کتاب ({res.formulaSteps.length} مرحله)</span>
+                  <span>📐 مشاهده مراحل دقیق محاسبات و جای‌گذاری عددی فرمول‌ها ({res.formulaSteps.length} مرحله)</span>
                 </button>
                 <span className="text-[11px] text-indigo-500">مناسب برای ارائه کلاسی و دفاع</span>
               </div>
@@ -101,8 +127,9 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
             {/* کارت مراحل محاسبات با مقادیر واقعی */}
             {isFormulasOpen && res.formulaSteps && (
               <div className="p-4 bg-slate-900 text-slate-200 border-b border-slate-800 space-y-3 font-mono text-xs">
-                <div className="font-bold text-amber-300 mb-2 border-b border-slate-700 pb-1">
-                  ✏️ گام‌های محاسبات دستی و جای‌گذاری مقادیر بر اساس کتاب دکتر سیدعلی پیغمبری:
+                <div className="font-bold text-amber-300 mb-2 border-b border-slate-700 pb-1 flex items-center justify-between flex-wrap gap-2">
+                  <span>✏️ گام‌های محاسبات دستی و جای‌گذاری مقادیر عددی:</span>
+                  {res.bookCitation && <BookRefLink label={res.bookCitation} page={res.bookPage} />}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {res.formulaSteps.map((st, sIdx) => (
@@ -120,6 +147,11 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
                       {st.note && (
                         <div className="text-[10px] text-slate-400 font-sans pt-1">
                           {st.note}
+                        </div>
+                      )}
+                      {st.bookNote && (
+                        <div className="pt-1 font-sans">
+                          <BookRefLink label={st.bookNote} page={st.bookPage} />
                         </div>
                       )}
                     </div>
@@ -168,13 +200,53 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
               </table>
             </div>
 
+            {/* جدول ۴ خطای استاندارد مقایسه میانگین در طرح کرت‌های خردشده (Split-Plot) */}
+            {res.splitPlotSE && res.splitPlotSE.length > 0 && (
+              <div className="p-4 bg-rose-50/40 dark:bg-rose-950/20 border-t border-rose-200/70 dark:border-rose-900/50 space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h4 className="text-xs font-black text-rose-800 dark:text-rose-200">
+                    📐 خطاهای استاندارد چهارگانه مقایسه میانگین‌ها در طرح کرت‌های خردشده (S_d̄ و LSD 5%)
+                  </h4>
+                  <BookRefLink label="بخش ۱۱-۶: مقایسه میانگین در کرت‌های خردشده" page={322} />
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-rose-900/80 text-white">
+                        <th className="px-3 py-1.5 text-right font-bold">نوع مقایسه</th>
+                        <th className="px-3 py-1.5 text-center font-bold">فرمول S_d̄</th>
+                        <th className="px-3 py-1.5 text-center font-bold">S_d̄</th>
+                        <th className="px-3 py-1.5 text-center font-bold">LSD (5%)</th>
+                        <th className="px-3 py-1.5 text-center font-bold">df</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {res.splitPlotSE.map((row, idx) => (
+                        <tr key={idx} className="border-b border-rose-100 dark:border-rose-900/40">
+                          <td className="px-3 py-1.5 font-bold text-slate-700 dark:text-slate-200">{row.label}</td>
+                          <td className="px-3 py-1.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-300" dir="ltr">{row.formula}</td>
+                          <td className="px-3 py-1.5 text-center font-mono font-bold text-indigo-700 dark:text-indigo-300">{row.seDiff.toFixed(4)}</td>
+                          <td className="px-3 py-1.5 text-center font-mono font-bold text-emerald-700 dark:text-emerald-300">{row.lsd05.toFixed(4)}</td>
+                          <td className="px-3 py-1.5 text-center font-mono text-slate-500">{row.dfLabel}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 flex flex-wrap items-center justify-between border-t border-slate-100 dark:border-slate-800">
               <div className="flex gap-4">
                 <span><span className="font-black text-green-700 dark:text-green-400">**</span> بسیار معنی‌دار در سطح ۱٪</span>
                 <span><span className="font-black text-yellow-700 dark:text-yellow-400">*</span> معنی‌دار در سطح ۵٪</span>
                 <span><span className="font-black text-slate-500">ns</span> اختلاف غیرمعنی‌دار</span>
               </div>
-              <span className="text-slate-400">محاسبات آماری منطبق بر الگوریتم‌های استاندارد کتاب دکتر سیدعلی پیغمبری</span>
+              <span className="text-slate-400">
+                {showBookRef
+                  ? 'محاسبات آماری منطبق بر الگوریتم‌های استاندارد کتاب دکتر سیدعلی پیغمبری'
+                  : 'محاسبات آماری استاندارد طرح‌های آزمایشی کشاورزی'}
+              </span>
             </div>
           </div>
         );

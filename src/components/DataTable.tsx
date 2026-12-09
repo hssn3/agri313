@@ -1,7 +1,8 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { DataRow, ExperimentalConfig, DesignType } from '../types';
 import { parseCSV } from '../services/analysisService';
-import { getSampleData } from '../services/sampleData';
+import { getSampleData, getSampleDatasetsForDesign, type SampleDataset } from '../services/sampleData';
+import { useBookRef, BookRefLink } from '../contexts/BookRefContext';
 
 interface Props {
   designType: DesignType;
@@ -11,10 +12,6 @@ interface Props {
   onStartAnalysis: (data: DataRow[]) => void;
 }
 
-/**
- * پارس CSV مطابق RFC 4180 (گیومه، ویرگول داخل فیلد، "" و LF/CRLF).
- * فقط وقتی استفاده می‌شود که سرور در دسترس نباشد.
- */
 function parseCsvClient(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], field = '', inQuotes = false;
@@ -79,7 +76,6 @@ function generateRows(designType: DesignType, config: ExperimentalConfig): DataR
         rows.push({ id: `r${++idx}`, rep: r, treatment: `T${t}`, values: emptyVals() });
   } else if (designType === DesignType.LSD) {
     const n = config.treatments;
-    // ساخت مربع لاتین استاندارد
     for (let row = 1; row <= n; row++)
       for (let col = 1; col <= n; col++) {
         const tIdx = ((row + col - 2) % n);
@@ -107,25 +103,26 @@ function generateRows(designType: DesignType, config: ExperimentalConfig): DataR
 }
 
 export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfigChange, onStartAnalysis }) => {
+  const { showBookRef } = useBookRef();
   const [rows, setRows] = useState<DataRow[]>(() => generateRows(designType, config));
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState('');
-  const [showSampleInfo, setShowSampleInfo] = useState(false);
+  const [loadedSample, setLoadedSample] = useState<SampleDataset | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const loadSampleData = () => {
-    const sample = getSampleData(designType);
+  const availableSamples = getSampleDatasetsForDesign(designType);
+
+  const loadSampleDataset = (sample: SampleDataset | null) => {
     if (!sample) return;
     const sampleTraitKeys = Object.keys(sample.data[0]?.values ?? {});
     const primarySampleKey = sampleTraitKeys[0] || 'Yield';
-    // بارگذاری داده‌های نمونه — در صورت تعریف چند صفت توسط کاربر، برای صفات اضافی مقادیر عددی متناسب تولید می‌شود
     const mappedRows: DataRow[] = sample.data.map((r, rowIdx) => {
       const baseNum = parseFloat(r.values[primarySampleKey] ?? '10') || 10;
       const values = Object.fromEntries(
         config.traits.map((t, tIdx) => {
-          if (r.values[t] !== undefined && r.values[t] !== '') return [t, r.values[t]];
+          if (r.values[t] !== undefined) return [t, r.values[t]];
           const byIndexKey = sampleTraitKeys[tIdx];
-          if (byIndexKey && r.values[byIndexKey] !== undefined && r.values[byIndexKey] !== '') {
+          if (byIndexKey && r.values[byIndexKey] !== undefined) {
             return [t, r.values[byIndexKey]];
           }
           const factor = 1 + tIdx * 0.35 + ((rowIdx % 3) - 1) * 0.04;
@@ -134,12 +131,9 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
       );
       return { ...r, values };
     });
-    // ساختار طرح (تعداد تیمار/تکرار/فاکتورها) از نمونه گرفته می‌شود،
-    // ولی صفات انتخابی کاربر حفظ می‌شوند تا ستون‌های جدول عوض نشوند
     onConfigChange?.({ ...sample.config, traits: config.traits });
     setRows(mappedRows);
-    setShowSampleInfo(true);
-    setTimeout(() => setShowSampleInfo(false), 4000);
+    setLoadedSample(sample);
   };
 
   const updateCell = useCallback((id: string, trait: string, val: string) => {
@@ -165,11 +159,11 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
           values: Object.fromEntries(config.traits.map(t => [t, r.values?.[t] ?? r.values?.[t.toLowerCase()] ?? ''])),
         }));
       } catch {
-        // سرور در دسترس نیست → پارس محلی
         imported = rowsFromCsv(text, config);
       }
       if (!imported.length) throw new Error('هیچ ردیفی خوانده نشد');
       setRows(imported);
+      setLoadedSample(null);
     } catch (err: any) {
       setImportError('خطا در خواندن فایل: ' + (err?.message ?? 'نامشخص'));
     } finally {
@@ -179,8 +173,11 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
   };
 
   const validate = () => {
-    const empty = rows.some(r => config.traits.some(t => (r.values[t] ?? '').trim() === '' || isNaN(parseFloat(r.values[t]))));
-    if (empty) return confirm('برخی سلول‌ها خالی یا غیرعددی هستند. آیا می‌خواهید ادامه دهید؟');
+    const emptyCount = rows.filter(r => config.traits.some(t => (r.values[t] ?? '').trim() === '' || isNaN(parseFloat(r.values[t])))).length;
+    if (emptyCount === 1 && (designType === DesignType.RCBD || designType === DesignType.LSD || designType === DesignType.SPLIT_PLOT)) {
+      return true; // ۱ داده گمشده به‌صورت خودکار با فرمول یتس برآورد می‌شود
+    }
+    if (emptyCount > 0) return confirm('برخی سلول‌ها خالی یا غیرعددی هستند. آیا می‌خواهید ادامه دهید؟');
     return true;
   };
 
@@ -201,16 +198,29 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
             <p className="text-sm text-slate-500">{rows.length} مشاهده | {config.traits.length} صفت</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={handleFileImport} />
           <button onClick={() => fileRef.current?.click()}
             className="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center gap-1">
             {importing ? '⏳' : '📂'} Import CSV
           </button>
-          <button onClick={loadSampleData}
-            className="px-4 py-2 border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 rounded-xl text-sm font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors flex items-center gap-1">
-            🎲 تولید داده نمونه
-          </button>
+          {availableSamples.length <= 1 ? (
+            <button onClick={() => loadSampleDataset(getSampleData(designType))}
+              className="px-4 py-2 border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 rounded-xl text-sm font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors flex items-center gap-1">
+              🎲 تولید داده نمونه
+            </button>
+          ) : (
+            availableSamples.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => loadSampleDataset(s)}
+                className="px-3.5 py-2 border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors flex items-center gap-1"
+              >
+                <span>🎲</span>
+                <span>{s.cleanTitle}</span>
+              </button>
+            ))
+          )}
           <button onClick={handleAnalysis}
             className="px-6 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl font-black shadow-lg hover:scale-[1.02] transition-transform">
             شروع تحلیل ▶
@@ -224,19 +234,29 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
         </div>
       )}
 
-      {showSampleInfo && (() => {
-        const s = getSampleData(designType);
-        return s ? (
-          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl text-sm text-emerald-700 dark:text-emerald-300 flex items-start gap-2">
+      {loadedSample && (
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl text-sm text-emerald-700 dark:text-emerald-300 flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-start gap-2">
             <span className="text-lg">✅</span>
             <div>
-              <p className="font-bold">{s.title}</p>
-              <p className="text-xs mt-0.5">{s.description}</p>
-              <p className="text-xs mt-0.5 opacity-70">منبع: {s.source}</p>
+              <p className="font-bold">{showBookRef ? loadedSample.title : loadedSample.cleanTitle}</p>
+              <p className="text-xs mt-0.5">{showBookRef ? loadedSample.description : loadedSample.cleanDescription}</p>
+              {showBookRef && (
+                <div className="mt-1.5">
+                  <BookRefLink label={loadedSample.source} page={loadedSample.bookPage} />
+                </div>
+              )}
             </div>
           </div>
-        ) : null;
-      })()}
+          <button
+            type="button"
+            onClick={() => setLoadedSample(null)}
+            className="text-xs opacity-60 hover:opacity-100 px-2 py-1"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <table className="w-full text-sm border-collapse">
@@ -265,6 +285,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
                       step="any"
                       value={row.values[trait]}
                       onChange={e => updateCell(row.id, trait, e.target.value)}
+                      placeholder={designType === DesignType.RCBD || designType === DesignType.LSD || designType === DesignType.SPLIT_PLOT ? 'عدد یا خالی' : 'عدد'}
                       className="w-full px-2 py-1 text-center font-mono text-slate-800 dark:text-white bg-transparent border border-transparent hover:border-blue-300 dark:hover:border-blue-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-lg outline-none transition-colors"
                     />
                   </td>
@@ -274,7 +295,9 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-400 text-center">برای ناوبری بین سلول‌ها از کلید Tab استفاده کنید</p>
+      <p className="text-xs text-slate-400 text-center">
+        برای ناوبری بین سلول‌ها از کلید Tab استفاده کنید — در طرح‌های RCBD، مربع لاتین و کرت‌های خردشده، خالی گذاشتن ۱ سلول به‌صورت خودکار با فرمول یتس برآورد می‌شود.
+      </p>
     </div>
   );
 };

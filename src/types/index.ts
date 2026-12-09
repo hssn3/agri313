@@ -1,5 +1,5 @@
 /**
- * types/index.ts — تایپ‌های جامع سامانه تحلیل آماری SmartAgri نسخه ۲ (مبتنی بر کتاب دکتر پیغمبری)
+ * types/index.ts — تایپ‌های جامع سامانه تحلیل آماری SmartAgri نسخه ۲
  */
 
 export enum DesignType {
@@ -20,8 +20,9 @@ export interface DesignInfo {
   description: string;
   icon: string;
   color: string;
-  bookChapter?: string; // فصل متناظر در کتاب دکتر پیغمبری
-  bookPages?: string;   // صفحات متناظر در کتاب
+  bookChapter?: string;
+  bookPages?: string;
+  bookPage?: number;
 }
 
 export interface ExperimentalConfig {
@@ -35,7 +36,7 @@ export interface ExperimentalConfig {
   researcherName?: string;
   location?: string;
   year?: string;
-  bookReference?: string; // ارجاع به مثال کتاب دکتر پیغمبری
+  bookReference?: string;
 }
 
 export interface DataRow {
@@ -77,7 +78,7 @@ export interface AnovaSource {
   fTab01: number;
   significance: 'ns' | '*' | '**';
   pValue: number;
-  ems?: string; // امید ریاضی میانگین مربعات بر طبق کتاب پیغمبری
+  ems?: string;
 }
 
 export interface MissingPlotEstimation {
@@ -89,6 +90,8 @@ export interface MissingPlotEstimation {
   estimatedValue: number;
   formula: string;
   note: string;
+  bookNote?: string;
+  bookPage?: number;
 }
 
 export interface NumericalFormulaStep {
@@ -98,6 +101,17 @@ export interface NumericalFormulaStep {
   calculationStr: string;
   resultValue: number | string;
   note?: string;
+  bookNote?: string;
+  bookPage?: number;
+}
+
+/** خطاهای استاندارد چهارگانه مقایسه میانگین در طرح کرت‌های خردشده */
+export interface SplitPlotSE {
+  label: string;
+  formula: string;
+  seDiff: number;
+  lsd05: number;
+  dfLabel: string;
 }
 
 export interface AnovaResult {
@@ -109,10 +123,14 @@ export interface AnovaResult {
   cv?: number;                 // ضریب تغییرات آزمایشی CV%
   cvA?: number;                // ضریب تغییرات خطای الف (کرت اصلی)
   cvB?: number;                // ضریب تغییرات خطای ب (کرت فرعی)
-  relativeEfficiency?: number; // سودمندی/کارآیی نسبی RE% نسبت به CRD
-  missingPlot?: MissingPlotEstimation; // اطلاعات برآورد داده گمشده
-  bookCitation?: string;       // شماره بخش و صفحه کتاب دکتر پیغمبری
-  formulaSteps?: NumericalFormulaStep[]; // گام‌های دقیق ریاضی با جای‌گذاری عددی
+  relativeEfficiency?: number;     // سودمندی/کارآیی نسبی RE%
+  relativeEfficiencyCol?: number;  // سودمندی نسبی مربع لاتین نسبت به بلوک ستونی
+  relativeEfficiencyCrd?: number;  // سودمندی نسبی مربع لاتین نسبت به CRD
+  splitPlotSE?: SplitPlotSE[];     // چهار خطای استاندارد مقایسه میانگین در کرت‌های خردشده
+  missingPlot?: MissingPlotEstimation;
+  bookCitation?: string;
+  bookPage?: number;
+  formulaSteps?: NumericalFormulaStep[];
 }
 
 export interface MeanGroup {
@@ -161,13 +179,28 @@ export interface RegressionResult {
   equation: string;
 }
 
+export interface PolynomialResponseResult {
+  independentTrait: string;
+  dependentTrait: string;
+  a: number;
+  b: number;
+  c: number;
+  rSquare: number;
+  equation: string;
+  optimalX?: number;
+  optimalY?: number;
+  optimalType?: 'max' | 'min';
+}
+
 export interface SoftwareCodePack {
   sasCode: string;
+  sasCodeClean?: string;
   sasOutput: string;
   rCode: string;
   spssCode: string;
   mstatCode: string;
   bookCitation: string;
+  bookPage?: number;
 }
 
 export interface InteractionSlice {
@@ -186,6 +219,7 @@ export interface AnalysisResult {
   postHocResults: Record<string, PostHocResult>;
   correlationMatrix?: CorrelationMatrix;
   regressionResults?: RegressionResult[];
+  polynomialResponses?: PolynomialResponseResult[];
   contrasts?: Record<string, OrthogonalContrast[]>;
   softwareCode?: SoftwareCodePack;
   interactionSlices?: Record<string, InteractionSlice[]>;

@@ -1,14 +1,15 @@
 /**
- * sampleData.ts — داده‌های نمونه واقعی و معتبر بر اساس کتاب مرجع:
- * «طرح‌های آزمایشی در علوم کشاورزی» تألیف دکتر سیدعلی پیغمبری، استاد دانشگاه تهران
- * تمام داده‌ها، مجموع‌ها و جداول ANOVA دقیقاً با متن و جداول کتاب هم‌خوانی دارند.
+ * sampleData.ts — داده‌های نمونه استاندارد و معتبر برای ۵ طرح آزمایشی کشاورزی
  */
 import type { DataRow, ExperimentalConfig, DesignType } from '../types/index.js';
 
 export interface SampleDataset {
+  id: string;
   title: string;
+  cleanTitle: string;
   source: string;
   description: string;
+  cleanDescription: string;
   bookChapter: string;
   bookPage: number;
   config: ExperimentalConfig;
@@ -17,12 +18,14 @@ export interface SampleDataset {
 
 // ================================================================
 // ۱) CRD متعادل — مقایسه عملکرد چهار رقم گندم
-// منبع: کتاب دکتر سیدعلی پیغمبری، بخش سوم، مثال ۱-۳، ص ۳۲
 // ================================================================
 const CRD_SAMPLE: SampleDataset = {
+  id: 'crd_balanced',
   title: 'مقایسه عملکرد چهار رقم گندم در طرح کاملاً تصادفی (CRD)',
+  cleanTitle: 'مقایسه عملکرد ۴ رقم گندم (CRD متعادل)',
   source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۳، ص ۳۲',
   description: 'مثال ۱-۳ کتاب: مقایسه عملکرد ۴ رقم گندم (A, B, C, D) در ۳ تکرار (کیلوگرم در کرت). مجموع کل=۷۲، F=۵.۶۰*، معنی‌دار در سطح ۵٪',
+  cleanDescription: 'مقایسه عملکرد ۴ رقم گندم (A, B, C, D) در ۳ تکرار مساوی (کیلوگرم در کرت). مجموع کل=۷۲، F=۵.۶۰*، معنی‌دار در سطح ۵٪',
   bookChapter: 'بخش سوم: طرح کاملاً تصادفی (Completely Randomized Design)',
   bookPage: 32,
   config: {
@@ -31,9 +34,9 @@ const CRD_SAMPLE: SampleDataset = {
     traits: ['Yield'],
     traitLabels: { Yield: 'عملکرد دانه (کیلوگرم در کرت)' },
     researchTitle: 'مقایسه عملکرد ارقام گندم در طرح کاملاً تصادفی',
-    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
-    location: 'مزرعه آزمایشی دانشکده کشاورزی دانشگاه تهران',
-    year: '۱۳۹۵',
+    researcherName: 'پژوهشگر نمونه',
+    location: 'مزرعه آزمایشی',
+    year: '۱۴۰۵',
     bookReference: 'بخش سوم، مثال ۱-۳، ص ۳۲',
   },
   data: [
@@ -57,12 +60,14 @@ const CRD_SAMPLE: SampleDataset = {
 
 // ================================================================
 // ۲) CRD نامتعادل — بررسی درصد روغن ۴ رقم گلرنگ با تکرارهای نامساوی
-// منبع: کتاب دکتر سیدعلی پیغمبری، بخش سوم، مثال ۳-۲، ص ۴۳
 // ================================================================
 export const CRD_UNBALANCED_SAMPLE: SampleDataset = {
+  id: 'crd_unbalanced',
   title: 'درصد روغن ارقام گلرنگ در طرح کاملاً تصادفی با تکرار نامساوی',
+  cleanTitle: 'درصد روغن ۴ رقم گلرنگ (CRD نامتعادل)',
   source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۳، ص ۴۳',
   description: 'مثال ۳-۲ کتاب: بررسی درصد روغن ۴ رقم گلرنگ با تکرارهای ۴، ۳، ۳، ۲. مجموع کل=۷۲، F=۳۲.۳۸**، معنی‌دار در سطح ۱٪',
+  cleanDescription: 'بررسی درصد روغن ۴ رقم گلرنگ با تکرارهای نامساوی (۴، ۳، ۳، ۲). مجموع کل=۷۲، F=۳۲.۳۸**، معنی‌دار در سطح ۱٪',
   bookChapter: 'بخش سوم: طرح کاملاً تصادفی با تکرار نامساوی (ص ۴۲)',
   bookPage: 43,
   config: {
@@ -71,7 +76,7 @@ export const CRD_UNBALANCED_SAMPLE: SampleDataset = {
     traits: ['OilPct'],
     traitLabels: { OilPct: 'درصد روغن دانه' },
     researchTitle: 'بررسی درصد روغن ارقام گلرنگ با تکرارهای نامساوی',
-    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    researcherName: 'پژوهشگر نمونه',
     bookReference: 'بخش سوم، مثال ۳-۲، ص ۴۳',
   },
   data: [
@@ -96,12 +101,14 @@ export const CRD_UNBALANCED_SAMPLE: SampleDataset = {
 
 // ================================================================
 // ۳) RCBD — مقایسه عملکرد سه رقم جو دیم در سه بلوک
-// منبع: کتاب دکتر سیدعلی پیغمبری، بخش چهارم، مثال ۱-۴، ص ۹۱
 // ================================================================
 const RCBD_SAMPLE: SampleDataset = {
+  id: 'rcbd_standard',
   title: 'مقایسه عملکرد سه رقم جو دیم در طرح بلوک‌های کامل تصادفی (RCBD)',
+  cleanTitle: 'مقایسه عملکرد ۳ رقم جو دیم (RCBD)',
   source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۴، ص ۹۱',
   description: 'مثال ۱-۴ کتاب: عملکرد ۳ رقم جو دیم (A, B, C) در ۳ بلوک (تن در هکتار). مجموع کل=۱۹.۵، F تیمار=۳۱.۷۵** (مقدار تحلیلی دقیق)',
+  cleanDescription: 'عملکرد ۳ رقم جو دیم (A, B, C) در ۳ بلوک (تن در هکتار). مجموع کل=۱۹.۵، F تیمار=۳۱.۷۵** در سطح ۱٪',
   bookChapter: 'بخش چهارم: طرح بلوک‌های کامل تصادفی (RCBD)',
   bookPage: 91,
   config: {
@@ -110,9 +117,9 @@ const RCBD_SAMPLE: SampleDataset = {
     traits: ['Yield'],
     traitLabels: { Yield: 'عملکرد دانه (تن در هکتار)' },
     researchTitle: 'مقایسه عملکرد ارقام جو دیم در قالب طرح RCBD',
-    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    researcherName: 'پژوهشگر نمونه',
     location: 'ایستگاه تحقیقات کشاورزی دیم',
-    year: '۱۳۹۵',
+    year: '۱۴۰۵',
     bookReference: 'بخش چهارم، مثال ۱-۴، ص ۹۱',
   },
   data: [
@@ -132,13 +139,49 @@ const RCBD_SAMPLE: SampleDataset = {
 };
 
 // ================================================================
+// ۳-ب) RCBD با یک داده گمشده — آزمون فرمول یتس
+// ================================================================
+export const RCBD_MISSING_SAMPLE: SampleDataset = {
+  id: 'rcbd_missing',
+  title: 'طرح بلوک کامل تصادفی با یک مشاهده گمشده (برآورد یتس)',
+  cleanTitle: 'عملکرد ارقام جو دیم با یک داده گمشده (یتس)',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۴-۵، ص ۹۳–۹۴',
+  description: 'بخش ۴-۵ کتاب: بررسی برآورد تک‌داده گمشده در طرح RCBD با فرمول یتس و کسر ۱ درجه آزادی از خطا و کل',
+  cleanDescription: 'مثال کاربردی برآورد تک‌مشاهده از دست رفته در طرح RCBD با فرمول یتس و اصلاح درجات آزادی خطا',
+  bookChapter: 'بخش چهارم: برآورد داده گمشده در RCBD (ص ۹۳)',
+  bookPage: 93,
+  config: {
+    treatments: 3,
+    replications: 3,
+    traits: ['Yield'],
+    traitLabels: { Yield: 'عملکرد دانه (تن در هکتار)' },
+    researchTitle: 'برآورد داده گمشده در طرح بلوک کامل تصادفی',
+    researcherName: 'پژوهشگر نمونه',
+    bookReference: 'بخش چهارم، بخش ۴-۵، ص ۹۳',
+  },
+  data: [
+    { id: 'rcbdm_b1_t1', rep: 1, treatment: 'رقم A', values: { Yield: '1.5' } },
+    { id: 'rcbdm_b1_t2', rep: 1, treatment: 'رقم B', values: { Yield: '2.0' } },
+    { id: 'rcbdm_b1_t3', rep: 1, treatment: 'رقم C', values: { Yield: '2.5' } },
+    { id: 'rcbdm_b2_t1', rep: 2, treatment: 'رقم A', values: { Yield: '1.8' } },
+    { id: 'rcbdm_b2_t2', rep: 2, treatment: 'رقم B', values: { Yield: '' } }, // داده گمشده
+    { id: 'rcbdm_b2_t3', rep: 2, treatment: 'رقم C', values: { Yield: '3.1' } },
+    { id: 'rcbdm_b3_t1', rep: 3, treatment: 'رقم A', values: { Yield: '1.2' } },
+    { id: 'rcbdm_b3_t2', rep: 3, treatment: 'رقم B', values: { Yield: '2.3' } },
+    { id: 'rcbdm_b3_t3', rep: 3, treatment: 'رقم C', values: { Yield: '2.8' } },
+  ],
+};
+
+// ================================================================
 // ۴) LSD — مقایسه چهار رقم گندم در طرح مربع لاتین ۴×۴
-// منبع: کتاب دکتر سیدعلی پیغمبری، بخش پنجم، مثال ۱-۵، ص ۱۳۰
 // ================================================================
 const LSD_SAMPLE: SampleDataset = {
+  id: 'lsd_standard',
   title: 'مقایسه چهار رقم گندم در طرح مربع لاتین ۴×۴',
+  cleanTitle: 'مقایسه ۴ رقم گندم در مربع لاتین ۴×۴',
   source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۵، ص ۱۳۰',
   description: 'مثال ۱-۵ کتاب: ۴ رقم گندم در ۴ ردیف و ۴ ستون. کنترل دوجهته ناهمگنی خاک. F تیمار=۵۸.۴۷**، CV=۶.۴۲٪',
+  cleanDescription: 'مقایسه ۴ رقم گندم در ۴ ردیف و ۴ ستون با کنترل دوجهته ناهمگنی خاک. F تیمار=۵۸.۰۳**، CV=۶.۴۲٪',
   bookChapter: 'بخش پنجم: طرح مربع لاتین (Latin Square Design)',
   bookPage: 130,
   config: {
@@ -147,9 +190,9 @@ const LSD_SAMPLE: SampleDataset = {
     traits: ['Yield'],
     traitLabels: { Yield: 'عملکرد (کیلوگرم در کرت)' },
     researchTitle: 'مقایسه عملکرد ارقام گندم در طرح مربع لاتین ۴×۴',
-    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    researcherName: 'پژوهشگر نمونه',
     location: 'اراضی کشاورزی با شیب دوطرفه',
-    year: '۱۳۹۵',
+    year: '۱۴۰۵',
     bookReference: 'بخش پنجم، مثال ۱-۵، ص ۱۳۰',
   },
   data: [
@@ -178,12 +221,14 @@ const LSD_SAMPLE: SampleDataset = {
 
 // ================================================================
 // ۵) FACTORIAL — آزمایش فاکتوریل ۲×۲ نیتروژن و عمق شخم
-// منبع: کتاب دکتر سیدعلی پیغمبری، بخش هشتم، مثال ۲-۸، ص ۲۰۹
 // ================================================================
 const FACTORIAL_SAMPLE: SampleDataset = {
+  id: 'factorial_2x2',
   title: 'آزمایش فاکتوریل ۲×۲ نیتروژن و عمق شخم پاییزه بر چغندرقند',
+  cleanTitle: 'آزمایش فاکتوریل ۲×۲ نیتروژن و عمق شخم بر چغندرقند',
   source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۸، ص ۲۰۹',
   description: 'مثال ۲-۸ کتاب: عامل نیتروژن A (۰ و ۱۰۰ کیلوگرم در هکتار) و عمق شخم B (۱۵ و ۲۵ سانتی‌متر) با ۴ تکرار بر عملکرد ریشه چغندرقند (تن در هکتار)',
+  cleanDescription: 'بررسی عامل نیتروژن A (۰ و ۱۰۰ کیلوگرم در هکتار) و عمق شخم B (۱۵ و ۲۵ سانتی‌متر) با ۴ تکرار بر عملکرد ریشه چغندرقند',
   bookChapter: 'بخش هشتم: آزمایش‌های فاکتوریل (Factorial Experiments)',
   bookPage: 209,
   config: {
@@ -198,8 +243,8 @@ const FACTORIAL_SAMPLE: SampleDataset = {
       labelB: 'عمق شخم پاییزه (۱۵ و ۲۵ سانتی‌متر)',
     },
     researchTitle: 'اثر متقابل سطوح نیتروژن و عمق شخم بر عملکرد چغندرقند',
-    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
-    year: '۱۳۹۵',
+    researcherName: 'پژوهشگر نمونه',
+    year: '۱۴۰۵',
     bookReference: 'بخش هشتم، مثال ۲-۸، ص ۲۰۹',
   },
   data: [
@@ -228,12 +273,14 @@ const FACTORIAL_SAMPLE: SampleDataset = {
 
 // ================================================================
 // ۶) SPLIT_PLOT — طرح کرت‌های خرد شده (تاریخ کاشت و رقم)
-// منبع: کتاب دکتر سیدعلی پیغمبری، بخش یازدهم، مثال ۱-۱۱، ص ۳۱۸
 // ================================================================
 const SPLIT_PLOT_SAMPLE: SampleDataset = {
+  id: 'split_plot_3x2',
   title: 'آزمایش کرت‌های خرد شده (Split-Plot) تاریخ کاشت و رقم در ۳ بلوک',
+  cleanTitle: 'آزمایش کرت‌های خرد شده (تاریخ کاشت × رقم)',
   source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۱۱، ص ۳۱۸',
   description: 'مثال ۱-۱۱ کتاب: عامل اصلی تاریخ کاشت (A) در ۳ سطح، عامل فرعی رقم (B) در ۲ سطح، ۳ بلوک. F عامل اصلی=۸۵.۲۳**، F عامل فرعی=۴۸۰.۵۷**، F اثر متقابل=۲۸.۰۰**',
+  cleanDescription: 'عامل اصلی تاریخ کاشت (A) در ۳ سطح و عامل فرعی رقم (B) در ۲ سطح در ۳ بلوک. F عامل اصلی=۸۵.۲۳**، عامل فرعی=۴۸۰.۵۷**، اثر متقابل=۲۸.۰۰**',
   bookChapter: 'بخش یازدهم: طرح کرت‌های خرد شده (Split Plot Design)',
   bookPage: 318,
   config: {
@@ -248,8 +295,8 @@ const SPLIT_PLOT_SAMPLE: SampleDataset = {
       labelSub: 'عامل فرعی رقم B (۲ رقم)',
     },
     researchTitle: 'اثر تاریخ کاشت و رقم در قالب طرح کرت‌های خرد شده بر پایه RCBD',
-    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
-    year: '۱۳۹۵',
+    researcherName: 'پژوهشگر نمونه',
+    year: '۱۴۰۵',
     bookReference: 'بخش یازدهم، مثال ۱-۱۱، ص ۳۱۸',
   },
   data: [
@@ -287,4 +334,11 @@ export const SAMPLE_DATA: Record<string, SampleDataset> = {
 
 export function getSampleData(designType: DesignType): SampleDataset | null {
   return SAMPLE_DATA[designType] ?? null;
+}
+
+export function getSampleDatasetsForDesign(designType: DesignType): SampleDataset[] {
+  if (designType === 'CRD') return [CRD_SAMPLE, CRD_UNBALANCED_SAMPLE];
+  if (designType === 'RCBD') return [RCBD_SAMPLE, RCBD_MISSING_SAMPLE];
+  const primary = SAMPLE_DATA[designType];
+  return primary ? [primary] : [];
 }

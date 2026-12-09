@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { SoftwareCodePack } from '../types/index.js';
+import { useBookRef, BookRefLink } from '../contexts/BookRefContext';
 
 interface Props {
   softwareCode?: SoftwareCodePack;
@@ -8,6 +9,7 @@ interface Props {
 type Tab = 'sas' | 'sas_output' | 'r' | 'spss' | 'mstat';
 
 export const SoftwareCodePanel: React.FC<Props> = ({ softwareCode }) => {
+  const { showBookRef } = useBookRef();
   const [activeTab, setActiveTab] = useState<Tab>('sas');
   const [copied, setCopied] = useState(false);
 
@@ -21,7 +23,7 @@ export const SoftwareCodePanel: React.FC<Props> = ({ softwareCode }) => {
 
   const getActiveCode = () => {
     switch (activeTab) {
-      case 'sas': return softwareCode.sasCode;
+      case 'sas': return showBookRef ? softwareCode.sasCode : (softwareCode.sasCodeClean || softwareCode.sasCode);
       case 'sas_output': return softwareCode.sasOutput;
       case 'r': return softwareCode.rCode;
       case 'spss': return softwareCode.spssCode;
@@ -53,15 +55,22 @@ export const SoftwareCodePanel: React.FC<Props> = ({ softwareCode }) => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xl">💻</span>
-            <h3 className="text-lg font-black">کدها و خروجی‌های نرم‌افزارهای آماری کتاب</h3>
+            <h3 className="text-lg font-black">
+              {showBookRef ? 'کدها و خروجی‌های نرم‌افزارهای آماری کتاب' : 'کدها و خروجی‌های نرم‌افزارهای آماری (SAS / R / SPSS)'}
+            </h3>
           </div>
           <p className="text-xs text-blue-200 leading-relaxed max-w-2xl">
-            منطبق بر پیشگفتار و بخش‌های مختلف کتاب «طرح‌های آزمایشی در علوم کشاورزی» تألیف دکتر سیدعلی پیغمبری.
-            تمام کدهای زیر دقیقاً بر اساس سینتکس رسمی SAS و R برای داده‌های این آزمایش ایجاد شده‌اند و قابل اجرا هستند.
+            تمام کدهای زیر دقیقاً بر اساس سینتکس رسمی SAS (PROC GLM)، R (agricolae)، SPSS و MSTAT-C برای داده‌های این آزمایش تولید شده‌اند و مستقیماً قابل اجرا هستند.
           </p>
-          <div className="mt-2 text-xs font-bold text-amber-300">
-            📖 مرجع کتاب: {softwareCode.bookCitation}
-          </div>
+          {showBookRef && softwareCode.bookCitation && (
+            <div className="mt-2">
+              <BookRefLink
+                label={softwareCode.bookCitation}
+                page={softwareCode.bookPage}
+                className="!bg-amber-400/20 !text-amber-200 !border-amber-400/40 hover:!bg-amber-400/30"
+              />
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 self-end md:self-center">
           <button
@@ -90,7 +99,7 @@ export const SoftwareCodePanel: React.FC<Props> = ({ softwareCode }) => {
           }`}
         >
           <span>📊</span>
-          <span>کد رسمی SAS (کتاب پیغمبری)</span>
+          <span>{showBookRef ? 'کد رسمی SAS (کتاب پیغمبری)' : 'کد رسمی SAS (PROC GLM)'}</span>
         </button>
         <button
           onClick={() => setActiveTab('sas_output')}
@@ -134,7 +143,7 @@ export const SoftwareCodePanel: React.FC<Props> = ({ softwareCode }) => {
           }`}
         >
           <span>🟡</span>
-          <span>دستورات MSTAT-C (نوستالژی کشاورزی)</span>
+          <span>دستورات MSTAT-C</span>
         </button>
       </div>
 
@@ -177,14 +186,15 @@ export const SoftwareCodePanel: React.FC<Props> = ({ softwareCode }) => {
       <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-5 text-xs text-amber-900 dark:text-amber-200 space-y-2">
         <p className="font-bold flex items-center gap-1.5 text-sm">
           <span>💡</span>
-          <span>نکات کلیدی استاد در اجرای نرم‌افزارهای آماری:</span>
+          <span>نکات کلیدی در اجرای نرم‌افزارهای آماری:</span>
         </p>
         <ul className="list-disc list-inside space-y-1 leading-relaxed mr-2">
           <li>
             در نرم‌افزار <strong>SAS</strong>، دستور <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">PROC GLM</code> نسبت به <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">PROC ANOVA</code> برتری دارد، زیرا برای داده‌های نامتعادل و دارای دادهٔ گمشده مناسب است.
           </li>
           <li>
-            در طرح‌های کرت‌های خردشده (Split-Plot)، حتماً باید از عبارت <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">TEST H=mainPlot E=rep*mainPlot;</code> استفاده شود تا فاکتور کرت اصلی بر اساس خطای الف (Error a) آزمون شود (ص ۳۲۶ کتاب).
+            در طرح‌های کرت‌های خردشده (Split-Plot)، حتماً باید از عبارت <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">TEST H=mainPlot E=block*mainPlot;</code> استفاده شود تا فاکتور کرت اصلی بر اساس خطای الف (Error a) آزمون شود
+            {showBookRef && <> <BookRefLink label="برنامه SAS کرت خردشده" page={326} /></>}.
           </li>
           <li>
             در پکیج <strong>R agricolae</strong>، توابع <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">duncan.test</code>، <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">HSD.test</code> و <code className="font-mono bg-amber-200/50 dark:bg-amber-900/50 px-1 rounded">LSD.test</code> با حروف گروه‌بندی خروجی یکسانی با محاسبات این سامانه تولید می‌کنند.

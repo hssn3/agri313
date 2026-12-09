@@ -5,11 +5,13 @@ import { StatsEngine } from '../engine/statsEngine';
 import { DescriptiveStats } from '../components/DescriptiveStats';
 import { AnovaTable } from '../components/AnovaTable';
 import { MeanComparisonTable } from '../components/MeanComparisonTable';
+import { ContrastsPanel } from '../components/ContrastsPanel';
 import { Visualizations } from '../components/Visualizations';
 import { FinalReport } from '../components/FinalReport';
 import { TutorPanel } from '../components/TutorPanel';
 import { SoftwareCodePanel } from '../components/SoftwareCodePanel';
 import { buildTutorReport } from '../engine/tutor';
+import { useBookRef } from '../contexts/BookRefContext';
 
 interface Props {
   data: DataRow[];
@@ -21,14 +23,15 @@ interface Props {
   onUserUpdated?: (user: any) => void;
 }
 
-type Tab = 'descriptive' | 'anova' | 'comparison' | 'software' | 'charts' | 'tutor' | 'report';
+type Tab = 'descriptive' | 'anova' | 'comparison' | 'contrasts' | 'software' | 'charts' | 'tutor' | 'report';
 
 const TABS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'descriptive', label: 'آمار توصیفی', emoji: '📋' },
   { id: 'anova', label: 'تجزیه واریانس', emoji: '📊' },
   { id: 'comparison', label: 'مقایسه میانگین', emoji: '🏆' },
+  { id: 'contrasts', label: 'مقایسه‌های ارتوگونال', emoji: '⚖️' },
   { id: 'software', label: 'کدهای نرم‌افزار (SAS / R)', emoji: '💻' },
-  { id: 'charts', label: 'نمودارها', emoji: '📈' },
+  { id: 'charts', label: 'نمودارها و منحنی پاسخ', emoji: '📈' },
   { id: 'tutor', label: 'آموزش و تفسیر', emoji: '🎓' },
   { id: 'report', label: 'گزارش نهایی', emoji: '📄' },
 ];
@@ -42,16 +45,16 @@ export const AnalysisPage: React.FC<Props> = ({
   onRequireAuth,
   onUserUpdated,
 }) => {
+  const { showBookRef } = useBookRef();
   const [currentData, setCurrentData] = useState(data);
   const [method, setMethod] = useState<ComparisonMethod>('DUNCAN');
   const [result, setResult] = useState<AnalysisResult | null>(() => {
-    // در صورت وجود داده، تحلیل اولیه به صورت خودکار انجام شود تا کاربر نیاز به کلیک مضاعف نداشته باشد
     try {
       if (data && data.length >= 3) {
         return runLocalAnalysis({ data, traits: config.traits, designType, config, method: 'DUNCAN' });
       }
     } catch {
-      // در صورت بروز خطا در داده‌های خام، صبر می‌کند تا کاربر روی دکمه کلیک کند
+      // wait for manual run
     }
     return null;
   });
@@ -60,8 +63,8 @@ export const AnalysisPage: React.FC<Props> = ({
 
   const descriptiveStats = StatsEngine.calculateStats(currentData, config.traits);
   const tutorReport = React.useMemo(
-    () => (result ? buildTutorReport({ designType, config, result, method }) : null),
-    [result, designType, config, method],
+    () => (result ? buildTutorReport({ designType, config, result, method, showBookRef }) : null),
+    [result, designType, config, method, showBookRef],
   );
 
   const handleTransform = useCallback((trait: string, type: 'log' | 'sqrt' | 'arcsin' | 'reciprocal') => {
@@ -149,11 +152,14 @@ export const AnalysisPage: React.FC<Props> = ({
         {activeTab === 'comparison' && result && (
           <MeanComparisonTable results={result.postHocResults} />
         )}
+        {activeTab === 'contrasts' && result && (
+          <ContrastsPanel data={currentData} config={config} result={result} />
+        )}
         {activeTab === 'software' && result && (
           <SoftwareCodePanel softwareCode={result.softwareCode} />
         )}
         {activeTab === 'charts' && result && (
-          <Visualizations result={result} />
+          <Visualizations data={currentData} result={result} />
         )}
         {activeTab === 'tutor' && result && tutorReport && (
           <TutorPanel report={tutorReport} />

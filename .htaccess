@@ -1,0 +1,22 @@
+# DO NOT REMOVE. CLOUDLINUX PASSENGER CONFIGURATION BEGIN
+PassengerAppRoot "/home/hsssnir/public_html/agri"
+PassengerBaseURI "/agri"
+PassengerNodejs "/home/hsssnir/nodevenv/synapse-food/22/bin/node"
+PassengerAppType node
+PassengerStartupFile server.cjs
+# DO NOT REMOVE. CLOUDLINUX PASSENGER CONFIGURATION END
+
+# Security hardening & SPA routing for full-stack Node.js project inside public_html
+Options -Indexes
+DirectoryIndex disabled
+
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(\.|index\.src\.html$|data/|src/|server/|dist-server/|node_modules/|scripts/|tests/|tmp/) - [F,L]
+  RewriteRule \.(cjs|mjs|ts|tsx|jsx|map|json|lock|log|sh|md|yml|yaml|sql|sqlite|db)$ - [F,L]
+  RewriteRule \.bak(\.[0-9]+)?$ - [F,L]
+</IfModule>

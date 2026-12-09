@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { DesignType, ExperimentalConfig } from '../types';
 import { getSampleUrl } from '../services/analysisService';
 import { getSampleData } from '../services/sampleData';
+import { useBookRef, BookRefLink } from '../contexts/BookRefContext';
 
 interface Props {
   designType: DesignType;
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit }) => {
+  const { showBookRef } = useBookRef();
   const sample = getSampleData(designType);
 
   const [treatments, setTreatments] = useState(
@@ -37,9 +39,7 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
   const [researchTitle, setResearchTitle] = useState(
     sample?.config.researchTitle ?? ''
   );
-  const [researcherName, setResearcherName] = useState(
-    sample?.config.researcherName ?? ''
-  );
+  const [researcherName, setResearcherName] = useState('');
 
   const addTrait = () => {
     const t = traitInput.trim();
@@ -49,7 +49,7 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
     }
   };
 
-  const loadBookDefaults = () => {
+  const loadSampleDefaults = () => {
     if (!sample) return;
     setTreatments(sample.config.treatments);
     setReplications(sample.config.replications);
@@ -67,14 +67,16 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
       setLabelB(sample.config.plots.labelSub || '');
     }
     setResearchTitle(sample.config.researchTitle || '');
-    setResearcherName(sample.config.researcherName || '');
+    if (showBookRef) {
+      setResearcherName('دکتر سیدعلی پیغمبری');
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const finalTraits = traits.length > 0 ? traits : ['Yield'];
     const cfg: ExperimentalConfig = {
-      treatments: designType === DesignType.LSD ? treatments : treatments,
+      treatments,
       replications: designType === DesignType.LSD ? treatments : replications,
       traits: finalTraits,
       researchTitle,
@@ -91,27 +93,36 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
   const isFactorial = designType === DesignType.FACTORIAL || designType === DesignType.SPLIT_PLOT;
 
   return (
-    <div className="max-w-2xl auto animate-fade-in">
-      <div className="flex items-center justify-between mb-6">
+    <div className="max-w-2xl mx-auto animate-fade-in">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div className="flex items-center gap-3">
           <button onClick={onBack} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
             ←
           </button>
           <div>
             <h2 className="text-2xl font-black text-slate-800 dark:text-white">تنظیمات اولیه طرح آزمایشی</h2>
-            <p className="text-sm text-slate-500">پارامترهای آزمایش خود را وارد یا از تنظیمات استاندارد کتاب استفاده کنید</p>
+            <p className="text-sm text-slate-500">
+              {showBookRef
+                ? 'پارامترهای آزمایش خود را وارد یا از تنظیمات مثال کتاب استفاده کنید'
+                : 'پارامترهای آزمایش خود را وارد یا از الگوی استاندارد نمونه استفاده کنید'}
+            </p>
           </div>
         </div>
 
-        {sample && (
-          <button
-            type="button"
-            onClick={loadBookDefaults}
-            className="px-3.5 py-2 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors shadow-sm flex items-center gap-1.5"
-          >
-            <span>⚡ پیش‌فرض‌های کتاب</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {sample && (
+            <BookRefLink label={sample.bookChapter} page={sample.bookPage} />
+          )}
+          {sample && (
+            <button
+              type="button"
+              onClick={loadSampleDefaults}
+              className="px-3.5 py-2 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors shadow-sm flex items-center gap-1.5"
+            >
+              <span>{showBookRef ? '⚡ پیش‌فرض‌های کتاب' : '⚡ الگوی پیش‌فرض'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">

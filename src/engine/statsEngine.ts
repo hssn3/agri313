@@ -25,9 +25,9 @@ import type {
   DataRow, ExperimentalConfig,
   TraitStats, AnovaResult, AnovaSource,
   PostHocResult, MeanGroup, ComparisonMethod,
-  CorrelationMatrix, RegressionResult,
-  MissingPlotEstimation, OrthogonalContrast,
-  NumericalFormulaStep, SoftwareCodePack,
+  CorrelationMatrix, RegressionResult, PolynomialResponseResult,
+  MissingPlotEstimation, OrthogonalContrast, InteractionSlice,
+  NumericalFormulaStep, SoftwareCodePack, SplitPlotSE,
 } from '../types/index.js';
 
 function getValues(data: DataRow[], trait: string): number[] {
@@ -236,7 +236,8 @@ export class StatsEngine {
           formulaTex: 'CF = \\frac{G^2}{N}',
           calculationStr: `CF = (${G.toFixed(2)})² ÷ ${N} = ${(G*G).toFixed(2)} ÷ ${N}`,
           resultValue: Math.round(CF * 1e4) / 1e4,
-          note: 'کتاب دکتر پیغمبری، بخش ۳-۶، ص ۳۰',
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۳-۶، ص ۳۰',
+          bookPage: 30,
         },
         {
           label: 'مجموع مربعات کل (SS Total)',
@@ -251,7 +252,8 @@ export class StatsEngine {
           formulaTex: isBalanced ? 'SS_{trt} = \\frac{\\sum T_i^2}{r} - CF' : 'SS_{trt} = \\sum \\frac{T_i^2}{r_i} - CF',
           calculationStr: `${(SStr + CF).toFixed(2)} - ${CF.toFixed(2)}`,
           resultValue: Math.round(SStr * 1e4) / 1e4,
-          note: isBalanced ? 'بخش ۳-۶، ص ۳۱' : 'بخش ۳-۸، ص ۴۲ (طرح نامتعادل)',
+          bookNote: isBalanced ? 'بخش ۳-۶، ص ۳۱' : 'بخش ۳-۸، ص ۴۲ (طرح نامتعادل)',
+          bookPage: isBalanced ? 31 : 42,
         },
         {
           label: 'مجموع مربعات خطای آزمایشی',
@@ -283,6 +285,7 @@ export class StatsEngine {
         grandMean: Math.round(grandMean * 1e4) / 1e4,
         cv: Math.round(cv * 100) / 100,
         bookCitation: isBalanced ? 'کتاب دکتر پیغمبری، بخش سوم، ص ۳۲ (مثال ۱-۳)' : 'کتاب دکتر پیغمبری، بخش سوم، ص ۴۲ (طرح نامتعادل)',
+        bookPage: isBalanced ? 32 : 42,
         formulaSteps,
         sources: [
           makeSource('تیمار (Treatment)', dfTr, SStr, msTr, fTr, dfTr, dfE, 'σ_e² + r·σ_t²'),
@@ -333,8 +336,10 @@ export class StatsEngine {
           treatment: miss.t,
           rep: miss.r,
           estimatedValue: Math.round(estimated * 1e4) / 1e4,
-          formula: 'Y = \\frac{r B + t T - G\'}{(r-1)(t-1)}',
-          note: `برآورد داده گمشده با فرمول یتس (بخش ۴-۵، ص ۹۳ کتاب): مقدار برآوردی = ${estimated.toFixed(2)} (۱ درجه آزادی از خطا و کل کسر شد).`,
+          formula: 'Y = (r·B + t·T - G\') / [(r-1)(t-1)]',
+          note: `برآورد داده گمشده با فرمول یتس: مقدار برآوردی = ${estimated.toFixed(2)} (۱ درجه آزادی از خطا و کل کسر شد).`,
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۴-۵، ص ۹۳',
+          bookPage: 93,
         };
       }
 
@@ -391,7 +396,9 @@ export class StatsEngine {
           formulaTex: 'CF = \\frac{G^2}{t \\times r}',
           calculationStr: `CF = (${G.toFixed(2)})² ÷ ${N} = ${(G*G).toFixed(2)} ÷ ${N}`,
           resultValue: Math.round(CF * 1e4) / 1e4,
-          note: 'کتاب دکتر پیغمبری، بخش ۴-۴، ص ۹۰',
+          note: undefined,
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۴-۴، ص ۹۰',
+          bookPage: 90,
         },
         {
           label: 'مجموع مربعات کل (SS Total)',
@@ -444,7 +451,9 @@ export class StatsEngine {
           formulaTex: 'RE = \\frac{df_B MS_B + (df_t + df_E) MS_E}{(df_B + df_t + df_E) MS_E} \\times \\frac{(df_E+1)(df_{crd}+3)}{(df_E+3)(df_{crd}+1)} \\times 100',
           calculationStr: `RE = ${relativeEfficiency.toFixed(1)}%`,
           resultValue: `${relativeEfficiency.toFixed(1)}%`,
-          note: 'سودمندی نسبی طرح بلوک کامل تصادفی نسبت به طرح کاملاً تصادفی (ص ۹۷ کتاب)',
+          note: 'سودمندی نسبی طرح بلوک کامل تصادفی نسبت به طرح کاملاً تصادفی',
+          bookNote: 'بخش ۴-۶، ص ۹۷ کتاب دکتر پیغمبری',
+          bookPage: 97,
         });
       }
 
@@ -457,6 +466,7 @@ export class StatsEngine {
         relativeEfficiency,
         missingPlot: missingInfo,
         bookCitation: 'کتاب دکتر پیغمبری، بخش چهارم، ص ۹۱ (جدول ۳-۴)',
+        bookPage: 91,
         formulaSteps,
         sources: [
           makeSource('تیمار (Treatment)', dfTr, SStr, msTr, fTr, dfTr, dfE, 'σ_e² + r·σ_t²'),
@@ -480,8 +490,40 @@ export class StatsEngine {
     const t = cfg.treatments, N = t * t;
 
     traits.forEach(trait => {
-      const vals = data.map(d => ({ v: parseFloat(d.values[trait]), tr: d.treatment, row: d.row ?? 0, col: d.col ?? 0 }))
-                       .filter(d => !isNaN(d.v));
+      const rowsWithVal = data.map(d => ({
+        v: parseFloat(d.values[trait]),
+        tr: d.treatment,
+        row: d.row ?? 0,
+        col: d.col ?? 0,
+      }));
+      const missingRows = rowsWithVal.filter(d => isNaN(d.v));
+      let missingInfo: MissingPlotEstimation | undefined;
+      let effectiveDfDeduction = 0;
+
+      // برآورد تک مشاهده گمشده در مربع لاتین با فرمول یتس (بخش ۵-۶، ص ۱۳۲)
+      if (missingRows.length === 1 && t >= 3) {
+        const miss = missingRows[0];
+        const valid = rowsWithVal.filter(d => !isNaN(d.v));
+        const G_prime = sum(valid.map(d => d.v));
+        const R = sum(valid.filter(d => d.row === miss.row).map(d => d.v));
+        const C = sum(valid.filter(d => d.col === miss.col).map(d => d.v));
+        const T = sum(valid.filter(d => d.tr === miss.tr).map(d => d.v));
+        const estimated = (t * (R + C + T) - 2 * G_prime) / ((t - 1) * (t - 2));
+        miss.v = estimated;
+        effectiveDfDeduction = 1;
+        missingInfo = {
+          treatment: miss.tr,
+          row: miss.row,
+          col: miss.col,
+          estimatedValue: Math.round(estimated * 1e4) / 1e4,
+          formula: 'Y = [r(R + C + T) - 2G\'] / [(r-1)(r-2)]',
+          note: `برآورد مشاهده گمشده در ردیف ${miss.row} و ستون ${miss.col}: مقدار برآوردی = ${estimated.toFixed(2)} (۱ درجه آزادی از خطا و کل کسر شد).`,
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۵-۶، ص ۱۳۲',
+          bookPage: 132,
+        };
+      }
+
+      const vals = rowsWithVal.filter(d => !isNaN(d.v));
       if (vals.length < 4) return;
       const G = sum(vals.map(d => d.v));
       const CF = (G * G) / N;
@@ -495,8 +537,10 @@ export class StatsEngine {
       const cTotals: Record<number, number[]> = {};
       vals.forEach(d => { if (!cTotals[d.col]) cTotals[d.col] = []; cTotals[d.col].push(d.v); });
       const SSC = Object.values(cTotals).reduce((s, arr) => s + sum(arr) ** 2 / t, 0) - CF;
-      const SSE = SST - SStr - SSR - SSC;
-      const dfTr = t - 1, dfR = t - 1, dfC = t - 1, dfE = (t - 1) * (t - 2), dfTot = N - 1;
+      const SSE = Math.max(0, SST - SStr - SSR - SSC);
+      const dfTr = t - 1, dfR = t - 1, dfC = t - 1;
+      const dfE = Math.max(1, (t - 1) * (t - 2) - effectiveDfDeduction);
+      const dfTot = N - 1 - effectiveDfDeduction;
       const msTr = SStr / dfTr, msR = SSR / dfR, msC = SSC / dfC;
       const msE = dfE > 0 ? Math.max(0, SSE) / dfE : 0;
       const fTr = msE > 0 ? msTr / msE : 0;
@@ -505,11 +549,17 @@ export class StatsEngine {
       const grandMean = G / N;
       const cv = grandMean !== 0 ? (Math.sqrt(Math.max(0, msE)) / Math.abs(grandMean)) * 100 : 0;
 
-      // سودمندی نسبی RE نسبت به RCBD ردیفی و ستونی (بخش ۵-۷ ص ۱۳۳)
+      // سودمندی نسبی RE نسبت به RCBD ردیفی، RCBD ستونی و CRD (بخش ۵-۷ و ۵-۸، ص ۱۳۳-۱۳۴)
       let relativeEfficiency: number | undefined;
+      let relativeEfficiencyCol: number | undefined;
+      let relativeEfficiencyCrd: number | undefined;
       if (msE > 0 && dfE > 0) {
         const reRows = (msR + (t - 1) * msE) / (t * msE);
+        const reCols = (msC + (t - 1) * msE) / (t * msE);
+        const reCrd = (msR + msC + (t - 1) * msE) / ((t + 1) * msE);
         relativeEfficiency = Math.round(reRows * 10000) / 100;
+        relativeEfficiencyCol = Math.round(reCols * 10000) / 100;
+        relativeEfficiencyCrd = Math.round(reCrd * 10000) / 100;
       }
 
       const formulaSteps: NumericalFormulaStep[] = [
@@ -519,7 +569,8 @@ export class StatsEngine {
           formulaTex: 'CF = \\frac{G^2}{r^2}',
           calculationStr: `CF = (${G.toFixed(2)})² ÷ ${N}`,
           resultValue: Math.round(CF * 1e4) / 1e4,
-          note: 'کتاب دکتر پیغمبری، بخش ۵-۵، ص ۱۳۰',
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۵-۵، ص ۱۳۰',
+          bookPage: 130,
         },
         {
           label: 'مجموع مربعات کل',
@@ -558,6 +609,18 @@ export class StatsEngine {
         },
       ];
 
+      if (relativeEfficiencyCrd != null) {
+        formulaSteps.push({
+          label: 'سودمندی نسبی مربع لاتین نسبت به CRD',
+          symbol: 'RE_{CRD}%',
+          formulaTex: 'RE_{CRD} = \\frac{MS_R + MS_C + (r-1)MS_E}{(r+1)MS_E} \\times 100',
+          calculationStr: `RE(Row)=${relativeEfficiency?.toFixed(1)}% · RE(Col)=${relativeEfficiencyCol?.toFixed(1)}% · RE(CRD)=${relativeEfficiencyCrd.toFixed(1)}%`,
+          resultValue: `${relativeEfficiencyCrd.toFixed(1)}%`,
+          bookNote: 'بخش ۵-۷ و ۵-۸، ص ۱۳۳–۱۳۴ کتاب دکتر پیغمبری',
+          bookPage: 133,
+        });
+      }
+
       out[trait] = {
         traitName: trait,
         cf: Math.round(CF * 1e4) / 1e4,
@@ -565,7 +628,11 @@ export class StatsEngine {
         grandMean: Math.round(grandMean * 1e4) / 1e4,
         cv: Math.round(cv * 100) / 100,
         relativeEfficiency,
+        relativeEfficiencyCol,
+        relativeEfficiencyCrd,
+        missingPlot: missingInfo,
         bookCitation: 'کتاب دکتر پیغمبری، بخش پنجم، ص ۱۳۰ (جدول ۳-۵)',
+        bookPage: 130,
         formulaSteps,
         sources: [
           makeSource('ردیف (Row)', dfR, SSR, msR, fR, dfR, dfE, 'σ_e² + r·σ_R²'),
@@ -629,7 +696,8 @@ export class StatsEngine {
           formulaTex: 'CF = \\frac{G^2}{a \\times b \\times r}',
           calculationStr: `CF = (${G.toFixed(2)})² ÷ ${N}`,
           resultValue: Math.round(CF * 1e4) / 1e4,
-          note: 'کتاب دکتر پیغمبری، بخش ۸-۵، ص ۲۰۸',
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۸-۵، ص ۲۰۸',
+          bookPage: 208,
         },
         {
           label: 'مجموع مربعات فاکتور A',
@@ -668,6 +736,7 @@ export class StatsEngine {
         grandMean: Math.round(grandMean * 1e4) / 1e4,
         cv: Math.round(cv * 100) / 100,
         bookCitation: 'کتاب دکتر پیغمبری، بخش هشتم، ص ۲۰۹ (جدول ۷-۸ و ۹-۸)',
+        bookPage: 209,
         formulaSteps,
         sources: [
           makeSource('تکرار (Replication)', dfRep, SSRep, msRep, fRep, dfRep, dfE, 'σ_e² + ab·σ_r²'),
@@ -693,8 +762,39 @@ export class StatsEngine {
     const N = a * b * r;
 
     traits.forEach(trait => {
-      const vals = data.map(d => ({ v: parseFloat(d.values[trait]), fa: d.factorA ?? 1, fb: d.factorB ?? 1, rep: d.rep }))
-                       .filter(d => !isNaN(d.v));
+      const rowsWithVal = data.map(d => ({
+        v: parseFloat(d.values[trait]),
+        fa: d.factorA ?? d.mainPlot ?? 1,
+        fb: d.factorB ?? d.subPlot ?? 1,
+        rep: d.rep,
+        tr: d.treatment,
+      }));
+      const missingRows = rowsWithVal.filter(d => isNaN(d.v));
+      let missingInfo: MissingPlotEstimation | undefined;
+      let effectiveDfDeduction = 0;
+
+      // برآورد تک مشاهده گمشده در طرح کرت‌های خردشده (بخش ۱۱-۷، ص ۳۲۴)
+      if (missingRows.length === 1 && r > 1 && b > 1) {
+        const miss = missingRows[0];
+        const valid = rowsWithVal.filter(d => !isNaN(d.v));
+        const P = sum(valid.filter(d => d.rep === miss.rep && d.fa === miss.fa).map(d => d.v));
+        const T_ab = sum(valid.filter(d => d.fa === miss.fa && d.fb === miss.fb).map(d => d.v));
+        const A_i = sum(valid.filter(d => d.fa === miss.fa).map(d => d.v));
+        const estimated = (r * P + b * T_ab - A_i) / ((r - 1) * (b - 1));
+        miss.v = estimated;
+        effectiveDfDeduction = 1;
+        missingInfo = {
+          treatment: miss.tr,
+          rep: miss.rep,
+          estimatedValue: Math.round(estimated * 1e4) / 1e4,
+          formula: 'Y = [r·P + b·T_ab - A_i] / [(r-1)(b-1)]',
+          note: `برآورد مشاهده گمشده در کرت‌های خردشده: مقدار برآوردی = ${estimated.toFixed(2)} (۱ درجه آزادی از خطای ب و کل کسر شد).`,
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۱۱-۷، ص ۳۲۴',
+          bookPage: 324,
+        };
+      }
+
+      const vals = rowsWithVal.filter(d => !isNaN(d.v));
       if (vals.length < 4) return;
       const G = sum(vals.map(d => d.v));
       const CF = (G * G) / N;
@@ -716,8 +816,10 @@ export class StatsEngine {
       vals.forEach(d => { const k = `${d.fa}_${d.fb}`; abSums[k] = (abSums[k] ?? 0) + d.v; });
       const SSAB = Object.values(abSums).reduce((s, sm) => s + (sm * sm) / r, 0) - CF - SSA - SSB;
       const SSEb = SST - SSRep - SSA - Math.max(0, SSEa) - SSB - SSAB;
-      const dfRep = r - 1, dfA = a - 1, dfEa = (r - 1) * (a - 1);
-      const dfB = b - 1, dfAB = (a - 1) * (b - 1), dfEb = a * (r - 1) * (b - 1), dfTot = N - 1;
+      const dfRep = r - 1, dfA = a - 1, dfEa = Math.max(1, (r - 1) * (a - 1));
+      const dfB = b - 1, dfAB = (a - 1) * (b - 1);
+      const dfEb = Math.max(1, a * (r - 1) * (b - 1) - effectiveDfDeduction);
+      const dfTot = N - 1 - effectiveDfDeduction;
       const msRep = SSRep / dfRep, msA = SSA / dfA, msEa = Math.max(0, SSEa) / dfEa;
       const msB = SSB / dfB, msAB = SSAB / dfAB, msEb = Math.max(0, SSEb) / dfEb;
       const fRep = msEa > 0 ? msRep / msEa : 0;
@@ -732,6 +834,47 @@ export class StatsEngine {
       const labelMain = cfg.plots?.labelMain ? `عامل اصلی (${cfg.plots.labelMain})` : 'فاکتور اصلی A (Main-Plot)';
       const labelSub = cfg.plots?.labelSub ? `عامل فرعی (${cfg.plots.labelSub})` : 'فاکتور فرعی B (Sub-Plot)';
 
+      // چهار خطای استاندارد مقایسه میانگین در کرت‌های خردشده (بخش ۱۱-۶، ص ۳۲۲-۳۲۳)
+      const tA = tCritical(0.05, dfEa);
+      const tB = tCritical(0.05, dfEb);
+      const seMain = Math.sqrt((2 * msEa) / (r * b));
+      const seSub = Math.sqrt((2 * msEb) / (r * a));
+      const seSubSameMain = Math.sqrt((2 * msEb) / r);
+      const pooledDenom = (b - 1) * msEb + msEa;
+      const seMainSameOrDiffSub = Math.sqrt((2 * pooledDenom) / (r * b));
+      const tWeighted = pooledDenom > 0 ? ((b - 1) * msEb * tB + msEa * tA) / pooledDenom : tB;
+
+      const splitPlotSE: SplitPlotSE[] = [
+        {
+          label: 'مقایسه دو میانگین عامل اصلی (A)',
+          formula: '√(2·MS_Ea / rb)',
+          seDiff: Math.round(seMain * 1e4) / 1e4,
+          lsd05: Math.round(tA * seMain * 1e4) / 1e4,
+          dfLabel: `df_Ea = ${dfEa}`,
+        },
+        {
+          label: 'مقایسه دو میانگین عامل فرعی (B)',
+          formula: '√(2·MS_Eb / ra)',
+          seDiff: Math.round(seSub * 1e4) / 1e4,
+          lsd05: Math.round(tB * seSub * 1e4) / 1e4,
+          dfLabel: `df_Eb = ${dfEb}`,
+        },
+        {
+          label: 'دو میانگین عامل فرعی در یک سطح ثابت از عامل اصلی (a_i b_j - a_i b_k)',
+          formula: '√(2·MS_Eb / r)',
+          seDiff: Math.round(seSubSameMain * 1e4) / 1e4,
+          lsd05: Math.round(tB * seSubSameMain * 1e4) / 1e4,
+          dfLabel: `df_Eb = ${dfEb}`,
+        },
+        {
+          label: 'دو میانگین عامل اصلی در یک سطح ثابت یا متفاوت از عامل فرعی (a_i b_j - a_k b_j)',
+          formula: '√(2[(b-1)MS_Eb + MS_Ea] / rb)',
+          seDiff: Math.round(seMainSameOrDiffSub * 1e4) / 1e4,
+          lsd05: Math.round(tWeighted * seMainSameOrDiffSub * 1e4) / 1e4,
+          dfLabel: `t* ترکیبی = ${tWeighted.toFixed(3)}`,
+        },
+      ];
+
       const formulaSteps: NumericalFormulaStep[] = [
         {
           label: 'ضریب تصحیح کرت‌های خردشده',
@@ -739,7 +882,8 @@ export class StatsEngine {
           formulaTex: 'CF = \\frac{G^2}{a \\times b \\times r}',
           calculationStr: `CF = (${G.toFixed(2)})² ÷ ${N}`,
           resultValue: Math.round(CF * 1e4) / 1e4,
-          note: 'کتاب دکتر پیغمبری، بخش ۱۱-۵، ص ۳۱۶',
+          bookNote: 'کتاب دکتر پیغمبری، بخش ۱۱-۵، ص ۳۱۶',
+          bookPage: 316,
         },
         {
           label: 'خطای الف (کرت اصلی)',
@@ -779,7 +923,10 @@ export class StatsEngine {
         cv: Math.round(cvB * 100) / 100,
         cvA: Math.round(cvA * 100) / 100,
         cvB: Math.round(cvB * 100) / 100,
+        splitPlotSE,
+        missingPlot: missingInfo,
         bookCitation: 'کتاب دکتر پیغمبری، بخش یازدهم، ص ۳۲۰ (جدول ۳-۱۱)',
+        bookPage: 320,
         formulaSteps,
         sources: [
           makeSource('تکرار (بلوک)', dfRep, SSRep, msRep, fRep, dfRep, dfEa, 'σ_b² + b·σ_a² + ab·σ_r²'),
@@ -1125,7 +1272,14 @@ export class StatsEngine {
       mstatCode = `FUNCTION: SPLIT-PLOT\nMAIN: A (WITH BLOCK)\nSUB: B\nVARIABLE: ${mainTrait}`;
     }
 
+    const bookPage =
+      designType === DesignType.CRD ? 53 :
+      designType === DesignType.RCBD ? 105 :
+      designType === DesignType.LSD ? 143 :
+      designType === DesignType.FACTORIAL ? 231 : 326;
+
     const fullSas = `/* ========================================================================= */\n/* سامانه آماری SmartAgri — کد استاندارد SAS */\n/* مرجع: ${bookCitation} */\n/* ========================================================================= */\n\n${sasDataStep}\n\n${sasModelStep}`;
+    const cleanSas = `/* ========================================================================= */\n/* سامانه آماری SmartAgri — کد استاندارد SAS (PROC GLM) */\n/* ========================================================================= */\n\n${sasDataStep}\n\n${sasModelStep}`;
 
     // شبیه‌سازی خروجی استاندارد ترمینال SAS (The SAS System)
     const errSrc = anova?.sources.find(s => s.source.includes('خطا') || s.source.includes('Error'));
@@ -1167,11 +1321,13 @@ Corrected Total             ${totSrc?.df ?? 8}     ${(totSrc?.ss ?? 3.2).toFixed
 
     return {
       sasCode: fullSas,
+      sasCodeClean: cleanSas,
       sasOutput: sasSimulatedOutput,
       rCode: rScript,
       spssCode: spssSyntax,
       mstatCode,
       bookCitation,
+      bookPage,
     };
   }
 
@@ -1274,6 +1430,185 @@ Corrected Total             ${totSrc?.df ?? 8}     ${(totSrc?.ss ?? 3.2).toFixed
       rSquare: Math.round(rSquare * 10000) / 10000,
       equation: `ŷ = ${intercept.toFixed(4)} + ${slope.toFixed(4)}x`,
     };
+  }
+
+  /**
+   * برازش منحنی پاسخ درجه دوم (Quadratic Response Surface: ŷ = a + bx + cx²)
+   * و محاسبه نقطه بهینه (حداکثر یا حداقل) — بخش نهم کتاب (ص ۲۶۶)
+   */
+  static polynomialResponse(data: DataRow[], xTrait: string, yTrait: string): PolynomialResponseResult | null {
+    const { x: xv, y: yv } = StatsEngine._pairs(data, xTrait, yTrait);
+    const n = xv.length;
+    if (n < 3) return null;
+    const distinctX = new Set(xv);
+    if (distinctX.size < 3) return null;
+
+    let sx = 0, sx2 = 0, sx3 = 0, sx4 = 0;
+    let sy = 0, sxy = 0, sx2y = 0;
+    for (let i = 0; i < n; i++) {
+      const x = xv[i], y = yv[i];
+      const x2 = x * x;
+      sx += x; sx2 += x2; sx3 += x2 * x; sx4 += x2 * x2;
+      sy += y; sxy += x * y; sx2y += x2 * y;
+    }
+
+    // حل دستگاه معادلات نرمال ۳×۳ با حذف گاوسی و محورگیری جزئی
+    const A = [
+      [n,   sx,  sx2, sy],
+      [sx,  sx2, sx3, sxy],
+      [sx2, sx3, sx4, sx2y],
+    ];
+    for (let col = 0; col < 3; col++) {
+      let pivot = col;
+      for (let row = col + 1; row < 3; row++) {
+        if (Math.abs(A[row][col]) > Math.abs(A[pivot][col])) pivot = row;
+      }
+      if (Math.abs(A[pivot][col]) < 1e-12) return null;
+      if (pivot !== col) { const tmp = A[col]; A[col] = A[pivot]; A[pivot] = tmp; }
+      for (let row = col + 1; row < 3; row++) {
+        const factor = A[row][col] / A[col][col];
+        for (let k = col; k < 4; k++) A[row][k] -= factor * A[col][k];
+      }
+    }
+    const coef = [0, 0, 0];
+    for (let i = 2; i >= 0; i--) {
+      let s = A[i][3];
+      for (let j = i + 1; j < 3; j++) s -= A[i][j] * coef[j];
+      coef[i] = s / A[i][i];
+    }
+    const [a, b, c] = coef;
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c)) return null;
+
+    const my = sy / n;
+    let ssTot = 0, ssRes = 0;
+    for (let i = 0; i < n; i++) {
+      const pred = a + b * xv[i] + c * xv[i] * xv[i];
+      ssTot += (yv[i] - my) ** 2;
+      ssRes += (yv[i] - pred) ** 2;
+    }
+    const rSquare = ssTot === 0 ? 0 : Math.max(0, Math.min(1, 1 - ssRes / ssTot));
+
+    let optimalX: number | undefined;
+    let optimalY: number | undefined;
+    let optimalType: 'max' | 'min' | undefined;
+    if (Math.abs(c) > 1e-10) {
+      optimalX = -b / (2 * c);
+      optimalY = a + b * optimalX + c * optimalX * optimalX;
+      optimalType = c < 0 ? 'max' : 'min';
+    }
+
+    const bSign = b >= 0 ? '+' : '-';
+    const cSign = c >= 0 ? '+' : '-';
+    return {
+      independentTrait: xTrait,
+      dependentTrait: yTrait,
+      a: Math.round(a * 10000) / 10000,
+      b: Math.round(b * 10000) / 10000,
+      c: Math.round(c * 10000) / 10000,
+      rSquare: Math.round(rSquare * 10000) / 10000,
+      equation: `ŷ = ${a.toFixed(4)} ${bSign} ${Math.abs(b).toFixed(4)}x ${cSign} ${Math.abs(c).toFixed(4)}x²`,
+      optimalX: optimalX !== undefined ? Math.round(optimalX * 10000) / 10000 : undefined,
+      optimalY: optimalY !== undefined ? Math.round(optimalY * 10000) / 10000 : undefined,
+      optimalType,
+    };
+  }
+
+  /**
+   * برش اثرات متقابل (Simple Effects / Interaction Slice) — بخش ۸-۸ و ۱۱-۶
+   * بررسی معنی‌داری اثر عامل B در هر سطح از عامل A (و برعکس در فاکتوریل)
+   */
+  static calculateInteractionSlices(
+    data: DataRow[],
+    trait: string,
+    anovaResult: AnovaResult,
+    cfg: ExperimentalConfig
+  ): InteractionSlice[] {
+    // یافتن خطای مناسب (در کرت‌های خردشده خطای ب و در فاکتوریل خطای آزمایشی)
+    const errSources = anovaResult.sources.filter(
+      s => s.source.includes('خطا') || s.source.toLowerCase().includes('error')
+    );
+    const errSrc = errSources[errSources.length - 1];
+    if (!errSrc || errSrc.df <= 0 || errSrc.ms <= 0) return [];
+
+    const isSplit = !!cfg.plots;
+    const labelA = cfg.factors?.labelA || cfg.plots?.labelMain || 'A';
+    const labelB = cfg.factors?.labelB || cfg.plots?.labelSub || 'B';
+
+    const valid = data
+      .map(d => ({
+        a: d.factorA ?? d.mainPlot,
+        b: d.factorB ?? d.subPlot,
+        v: parseFloat(d.values[trait]),
+      }))
+      .filter(r => r.a != null && r.b != null && !isNaN(r.v));
+
+    if (valid.length === 0) return [];
+
+    const levelsA = [...new Set(valid.map(r => r.a!))].sort((x, y) => x - y);
+    const levelsB = [...new Set(valid.map(r => r.b!))].sort((x, y) => x - y);
+    const slices: InteractionSlice[] = [];
+
+    // برش اثر B در هر سطح از A
+    for (const aVal of levelsA) {
+      const subset = valid.filter(r => r.a === aVal);
+      if (subset.length < 2) continue;
+      const byB: Record<number, number[]> = {};
+      subset.forEach(r => { (byB[r.b!] ??= []).push(r.v); });
+      const kB = Object.keys(byB).length;
+      if (kB < 2) continue;
+      const total = subset.reduce((acc, r) => acc + r.v, 0);
+      const cfSub = (total * total) / subset.length;
+      const ss = Math.max(
+        0,
+        Object.values(byB).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - cfSub
+      );
+      const df = kB - 1;
+      const ms = ss / df;
+      const fCalc = ms / errSrc.ms;
+      const pValue = fPValue(fCalc, df, errSrc.df);
+      slices.push({
+        factorLevel: `اثر ${labelB} در سطح ${labelA} = ${aVal}`,
+        df,
+        ss: Math.round(ss * 1e4) / 1e4,
+        ms: Math.round(ms * 1e4) / 1e4,
+        fCalc: Math.round(fCalc * 1e4) / 1e4,
+        pValue: Math.round(pValue * 1e4) / 1e4,
+        significance: getSig(fCalc, df, errSrc.df),
+      });
+    }
+
+    // برای فاکتوریل (با خطای واحد)، برش اثر A در هر سطح از B نیز محاسبه می‌شود
+    if (!isSplit) {
+      for (const bVal of levelsB) {
+        const subset = valid.filter(r => r.b === bVal);
+        if (subset.length < 2) continue;
+        const byA: Record<number, number[]> = {};
+        subset.forEach(r => { (byA[r.a!] ??= []).push(r.v); });
+        const kA = Object.keys(byA).length;
+        if (kA < 2) continue;
+        const total = subset.reduce((acc, r) => acc + r.v, 0);
+        const cfSub = (total * total) / subset.length;
+        const ss = Math.max(
+          0,
+          Object.values(byA).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - cfSub
+        );
+        const df = kA - 1;
+        const ms = ss / df;
+        const fCalc = ms / errSrc.ms;
+        const pValue = fPValue(fCalc, df, errSrc.df);
+        slices.push({
+          factorLevel: `اثر ${labelA} در سطح ${labelB} = ${bVal}`,
+          df,
+          ss: Math.round(ss * 1e4) / 1e4,
+          ms: Math.round(ms * 1e4) / 1e4,
+          fCalc: Math.round(fCalc * 1e4) / 1e4,
+          pValue: Math.round(pValue * 1e4) / 1e4,
+          significance: getSig(fCalc, df, errSrc.df),
+        });
+      }
+    }
+
+    return slices;
   }
 
   /**

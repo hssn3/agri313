@@ -93,7 +93,7 @@ const METHOD_NOTE: Record<ComparisonMethod, string> = {
   DUNCAN: 'دانکن یک آزمون چنددامنه‌ای است: معیار معنی‌داری با فاصله رتبه‌ای تیمارها تغییر می‌کند.',
   TUKEY: 'Tukey HSD نرخ خطای خانواده‌ای را دقیقاً روی سطح ۵٪ نگه می‌دارد.',
   LSD: 'LSD ساده‌ترین آزمون است و هر مقایسه را جداگانه با t بررسی می‌کند.',
-  DUNNETT: 'آزمون دانت منحصراً برای مقایسه تمام تیمارها در برابر تیمار کنترل (شاهد) استفاده می‌شود (بخش ۳-۷، ص ۴۰ کتاب دکتر پیغمبری).',
+  DUNNETT: 'آزمون دانت منحصراً برای مقایسه تمام تیمارها در برابر تیمار کنترل (شاهد) استفاده می‌شود.',
   SNK: 'آزمون استیودنت-نیومن-کولز (SNK) مانند دانکن دامنه‌ای عمل می‌کند ولی نرخ خطا را ثابت نگه می‌دارد.',
 };
 
@@ -192,8 +192,9 @@ export function buildTutorReport(params: {
   config: ExperimentalConfig;
   result: AnalysisResult;
   method?: ComparisonMethod;
+  showBookRef?: boolean;
 }): TutorReport {
-  const { designType, config, result } = params;
+  const { designType, config, result, showBookRef = false } = params;
   const method = params.method ?? Object.values(result.postHocResults)[0]?.method ?? 'DUNCAN';
   const designLabel = DESIGN_LABEL[designType] ?? designType;
   const traits = config.traits.filter(t => result.traitStats[t]);
@@ -280,7 +281,19 @@ export function buildTutorReport(params: {
   if (traits.length > 1 && result.correlationMatrix) advise.push({ kind: 'next', text: 'برای صفات چندگانه، تب همبستگی را ببینید؛ همبستگی معنی‌دار می‌تواند سرنخ اثر غیرمستقیم باشد (و بعداً تجزیهٔ علیت).' });
   if (!result.correlationMatrix && traits.length === 1) advise.push({ kind: 'next', text: 'اگر صفت دوم (مثلاً ارتفاع یا وزن خشک) هم اندازه‌گیری شده، آن را اضافه کنید تا همبستگی و رگرسیون هم بررسی شود.' });
   advise.push({ kind: 'next', text: 'برای گزارش پایان‌نامه: جدول ANOVA + جدول مقایسهٔ میانگین + یک جمله دربارهٔ پیش‌فرض‌ها (نرمالی و یکنواختی واریانس) را کنار هم بیاورید.' });
-  advise.push({ kind: 'warning', title: 'محدودیت‌های این تحلیل', text: '۱) در طرح RCBD تک‌دادهٔ گمشده با فرمول یتس برآورد می‌شود و CRD نامتعادل پشتیبانی می‌گردد، اما در صورت وجود چند دادهٔ گمشده هم‌زمان باید ابتدا برآورد تکراری انجام شود. ۲) نرمالیته روی دادهٔ خام بررسی شده است، نه باقیمانده‌های مدل. ۳) در صورت ناهمگنی واریانس‌ها، از تبدیل‌های لگاریتمی، رادیکالی یا زاویه‌ای (بخش ششم کتاب پیغمبری) استفاده کنید.' });
+  advise.push({
+    kind: 'warning',
+    title: 'محدودیت‌های این تحلیل',
+    text: '۱) برآورد تک‌دادهٔ گمشده با فرمول یتس در طرح‌های RCBD، مربع لاتین و کرت‌های خردشده و همچنین CRD نامتعادل پشتیبانی می‌شود، اما در صورت وجود چند دادهٔ گمشده هم‌زمان باید ابتدا برآورد تکراری انجام شود. ۲) نرمالیته روی دادهٔ خام بررسی شده است، نه باقیمانده‌های مدل. ۳) در صورت ناهمگنی واریانس‌ها، از تبدیل‌های لگاریتمی، رادیکالی، زاویه‌ای یا معکوس استفاده کنید.',
+  });
+  if (showBookRef && BOOK_REFERENCE[designType]) {
+    const ref = BOOK_REFERENCE[designType];
+    advise.push({
+      kind: 'text',
+      title: 'مرجع کتاب',
+      text: `${ref.chapter} (${ref.pages}) — مثال‌های متناظر: ${ref.examples}`,
+    });
+  }
   sections.push({ id: 'advice', title: '۵) گام بعدی', blocks: advise });
 
   const plainText = [
