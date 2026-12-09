@@ -43,20 +43,7 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
   });
 }
 
-/** احراز هویت پنل مدیریت با ADMIN_TOKEN */
-export function requireAdmin(req: AuthRequest, res: Response, next: NextFunction): void {
-  const expected = process.env.ADMIN_TOKEN;
-  if (!expected) {
-    res.status(503).json({
-      success: false,
-      error: 'پنل مدیریت در این نسخه غیرفعال است. متغیر محیطی ADMIN_TOKEN تنظیم نشده است.',
-    });
-    return;
-  }
-  const token = extractBearer(req);
-  if (!token || token !== expected) {
-    res.status(401).json({ success: false, error: 'رمز مدیریت (ADMIN_TOKEN) نامعتبر است.' });
-    return;
-  }
+/** احراز هویت پنل مدیریت — دسترسی مستقیم بدون نیاز به رمز/توکن برای تست و استفاده آزاد */
+export function requireAdmin(_req: AuthRequest, _res: Response, next: NextFunction): void {
   next();
 }

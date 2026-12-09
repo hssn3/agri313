@@ -71,11 +71,11 @@ function defaultStore(): StoreSchema {
   return {
     secret: crypto.randomBytes(32).toString('hex'),
     settings: {
-      accessMode: 'token',
-      trialTokens: 3,
-      tokenCostAnalysis: 1,
-      tokenCostExcel: 1,
-      supportContact: 'پشتیبانی و خرید بسته توکن دانشجویی — از طریق پنل مدیریت کد اشتراک دریافت کنید',
+      accessMode: 'open',
+      trialTokens: 999999,
+      tokenCostAnalysis: 0,
+      tokenCostExcel: 0,
+      supportContact: 'دسترسی آزاد و بدون محدودیت توکن/رمز فعال است',
       totalAnalysesRun: 0,
     },
     users: [],

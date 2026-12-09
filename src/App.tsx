@@ -43,11 +43,11 @@ const App: React.FC = () => {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authReason, setAuthReason] = useState('');
   const [authStatus, setAuthStatus] = useState<AuthSystemStatus>({
-    isAuthenticated: false,
-    mode: 'token',
-    trialTokens: 3,
-    tokenCostAnalysis: 1,
-    tokenCostExcel: 1,
+    isAuthenticated: true,
+    mode: 'open',
+    trialTokens: 999999,
+    tokenCostAnalysis: 0,
+    tokenCostExcel: 0,
     supportContact: '',
     user: null,
   });
