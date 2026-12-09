@@ -9,10 +9,17 @@ import { AdminPage } from './pages/AdminPage';
 import { ProjectHistory } from './components/ProjectHistory';
 import { FeatureRoadmap } from './components/FeatureRoadmap';
 import { ComprehensiveBookGuide } from './components/ComprehensiveBookGuide';
+import { AuthModal } from './components/AuthModal';
 import { HistoryStore, ProjectRecord } from './services/historyStore';
 import { getSampleData } from './services/sampleData';
 import { runLocalAnalysis } from './services/localEngine';
 import { BOOK_URL } from './services/apiBase';
+import {
+  type AuthSystemStatus,
+  type StudentUser,
+  fetchAuthStatus,
+  consumeActionToken,
+} from './services/authStore';
 import { DESIGNS as DESIGN_LIST } from './constants';
 
 type AppView = 'HOME' | 'CONFIG' | 'TABLE' | 'ANALYSIS' | 'ADMIN' | 'HISTORY';
@@ -30,6 +37,25 @@ const App: React.FC = () => {
   const [projectCount, setProjectCount] = useState(0);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authReason, setAuthReason] = useState('');
+  const [authStatus, setAuthStatus] = useState<AuthSystemStatus>({
+    isAuthenticated: false,
+    mode: 'token',
+    trialTokens: 3,
+    tokenCostAnalysis: 1,
+    tokenCostExcel: 1,
+    supportContact: '',
+    user: null,
+  });
+
+  const refreshAuth = useCallback(() => {
+    fetchAuthStatus().then(setAuthStatus).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshAuth();
+  }, [refreshAuth]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -183,6 +209,29 @@ const App: React.FC = () => {
               📖 کتاب منبع
             </a>
 
+            {/* کیف‌پول توکن و حساب دانشجویی */}
+            <button
+              onClick={() => { setAuthReason(''); setAuthModalOpen(true); }}
+              title="حساب کاربری دانشجویی و شارژ توکن"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-black transition-all ${
+                authStatus.user
+                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 hover:bg-amber-100'
+                  : 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100'
+              }`}
+            >
+              <span>🎟️</span>
+              {authStatus.user ? (
+                <span>
+                  {authStatus.user.name.split(' ')[0]} ·{' '}
+                  <strong className="font-mono">
+                    {authStatus.user.tokensRemaining === -1 ? '∞' : `${authStatus.user.tokensRemaining} توکن`}
+                  </strong>
+                </span>
+              ) : (
+                <span>ورود / توکن</span>
+              )}
+            </button>
+
             <button onClick={() => { setView('ADMIN'); scrollTop(); }}
               title="پنل مدیریت"
               className={`p-2 rounded-xl border transition-colors text-sm ${view === 'ADMIN' ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500'}`}>
@@ -319,7 +368,20 @@ const App: React.FC = () => {
             config={config}
             onBack={() => { setView('CONFIG'); scrollTop(); }}
             onConfigChange={setConfig}
-            onStartAnalysis={(d) => { setTableData(d); setView('ANALYSIS'); scrollTop(); }}
+            onStartAnalysis={async (d) => {
+              const check = await consumeActionToken('analysis');
+              if (!check.allowed) {
+                setAuthReason(check.error || 'برای اجرای تحلیل روی داده‌های شخصی، توکن لازم است.');
+                setAuthModalOpen(true);
+                return;
+              }
+              if (check.user) {
+                setAuthStatus(prev => ({ ...prev, isAuthenticated: true, user: check.user }));
+              }
+              setTableData(d);
+              setView('ANALYSIS');
+              scrollTop();
+            }}
           />
         )}
 
@@ -331,6 +393,10 @@ const App: React.FC = () => {
             designType={selectedDesign}
             onBack={() => { setView('TABLE'); scrollTop(); }}
             onAnalysisDone={(result, liveData) => handleAnalysisDone(result, liveData, config, selectedDesign)}
+            onRequireAuth={(msg) => { setAuthReason(msg); setAuthModalOpen(true); }}
+            onUserUpdated={(u: StudentUser | null) =>
+              setAuthStatus(prev => ({ ...prev, isAuthenticated: Boolean(u), user: u }))
+            }
           />
         )}
 
@@ -370,6 +436,18 @@ const App: React.FC = () => {
 
       {/* Comprehensive Book Guide Modal */}
       <ComprehensiveBookGuide isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      {/* Student Auth & Token Wallet Modal */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => { setAuthModalOpen(false); setAuthReason(''); }}
+        authStatus={authStatus}
+        reasonMessage={authReason}
+        onUserUpdated={(u) => {
+          setAuthStatus(prev => ({ ...prev, isAuthenticated: Boolean(u), user: u }));
+          if (u) setAuthReason('');
+        }}
+      />
     </div>
   );
 };

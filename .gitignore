@@ -15,6 +15,7 @@ dist-server/
 *.bak.*
 logs/
 tmp/
+data/
 shots/
 tests/*.out.*
 npm-debug.log*

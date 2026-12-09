@@ -1,39 +1,57 @@
 /**
- * tests/api.test.mjs — تست یکپارچهٔ بک‌اند (Express)
- * اجرا: node --test tests/api.test.mjs
- * سرور را خودش روی پورت ۳۴۱۲ بالا می‌آورد و در پایان می‌بندد.
+ * tests/api.test.mjs — تست یکپارچهٔ بک‌اند (Express) + سیستم فروش و توکن دانشجویی
+ * اجرای درون‌پروسسی (بدون spawn فرزند و سازگار با محدودیت CloudLinux LVE)
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const PORT = 3412;
-const BASE = `http://127.0.0.1:${PORT}`;
-let proc;
+const TEST_DATA_DIR = path.resolve('tmp/test-api-data');
+fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
+fs.mkdirSync(TEST_DATA_DIR, { recursive: true });
+
+process.env.NO_LISTEN = '1';
+process.env.BASE_PATH = '';
+process.env.DATA_DIR = TEST_DATA_DIR;
+process.env.ADMIN_TOKEN = 'TestAdminToken_313';
+process.env.JWT_SECRET = 'TestJwtSecret_313';
+
+const { default: app } = await import('../dist-server/index.js');
+
+let server;
+let BASE = '';
 
 before(async () => {
-  proc = spawn(process.execPath, ['dist-server/index.js'], {
-    env: { ...process.env, PORT: String(PORT) },
-    stdio: 'ignore',
+  await new Promise((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      BASE = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
   });
-  for (let i = 0; i < 60; i++) {
-    try { const r = await fetch(`${BASE}/api/health`); if (r.ok) return; } catch {}
-    await new Promise(r => setTimeout(r, 100));
+});
+
+after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
   }
-  throw new Error('سرور بالا نیامد');
-});
-after(() => { try { proc?.kill(); } catch {} });
-
-const post = (path, body) => fetch(BASE + path, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
 });
 
-test('health: 200 با نسخه', async () => {
+const post = (p, body, headers = {}) =>
+  fetch(BASE + p, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+
+test('health: 200 با نسخه 2.0.0', async () => {
   const r = await fetch(`${BASE}/api/health`);
   const j = await r.json();
   assert.equal(r.status, 200);
   assert.equal(j.status, 'ok');
-  assert.ok(j.version);
+  assert.equal(j.version, '2.0.0');
 });
 
 test('parse-csv با LF', async () => {
@@ -61,8 +79,8 @@ test('parse-csv با BOM', async () => {
 test('parse-csv با فیلد داخل گیومه و ویرگول', async () => {
   const r = await post('/api/analysis/parse-csv', { csv: 'rep,treatment,Yield\n1,"T1, control","12,5"' });
   const j = await r.json();
-  assert.equal(j.data.rows[0].treatment, 'T1, control', 'نام تیمار دارای ویرگول باید یک فیلد بماند');
-  assert.equal(j.data.rows[0].values.Yield, '12,5', 'عدد اعشاری با ویرگول باید حفظ شود');
+  assert.equal(j.data.rows[0].treatment, 'T1, control');
+  assert.equal(j.data.rows[0].values.Yield, '12,5');
 });
 
 test('parse-csv خالی: 400', async () => {
@@ -70,7 +88,7 @@ test('parse-csv خالی: 400', async () => {
   assert.equal(r.status, 400);
 });
 
-test('مسیر تحلیل سمت سرور حذف شده و 404 JSON می‌دهد (تحلیل سمت مرورگر است)', async () => {
+test('مسیر تحلیل سمت سرور حذف شده و 404 JSON می‌دهد', async () => {
   const r = await post('/api/analysis/run', { designType: 'CRD' });
   assert.equal(r.status, 404);
   assert.match(r.headers.get('content-type') || '', /application\/json/);
@@ -105,17 +123,62 @@ test('خروجی اکسل از نتیجهٔ تحلیل', async () => {
 
 test('مدیریت کاربران: بدون توکن باید بسته باشد', async () => {
   const r = await fetch(`${BASE}/api/admin/users`, { method: 'DELETE' });
-  assert.ok([401, 403, 503].includes(r.status), `DELETE /api/admin/users/:id بدون توکن → ${r.status}`);
+  assert.ok([401, 403, 503].includes(r.status), `DELETE /api/admin/users بدون توکن → ${r.status}`);
 });
 
 test('مسیر ناشناختهٔ API باید 404 JSON بدهد نه HTML', async () => {
   const r = await fetch(`${BASE}/api/does-not-exist`);
-  assert.equal(r.status, 404, `status=${r.status} content-type=${r.headers.get('content-type')}`);
+  assert.equal(r.status, 404);
 });
 
 test('CORS: با credentials نباید * برگردد', async () => {
   const r = await fetch(`${BASE}/api/health`, { headers: { Origin: 'https://example.com' } });
   const acao = r.headers.get('access-control-allow-origin');
   const acac = r.headers.get('access-control-allow-credentials');
-  assert.ok(!(acao === '*' && acac === 'true'), `ACAO=${acao} با ACAC=${acac} ترکیب نامعتبر است و مرورگر رد می‌کند`);
+  assert.ok(!(acao === '*' && acac === 'true'));
+});
+
+test('سیستم تجاری توکن دانشجویی: ثبت‌نام، کسر توکن، تولید کد لایسنس توسط ادمین و شارژ', async () => {
+  const adminHdr = { Authorization: 'Bearer TestAdminToken_313' };
+
+  // ۱) بدون ورود، مصرف توکن در حالت token باید 401 برگرداند
+  const unauthRes = await post('/api/auth/consume', { action: 'analysis' });
+  assert.equal(unauthRes.status, 401);
+
+  // ۲) ثبت‌نام دانشجو و دریافت ۳ توکن هدیه
+  const regRes = await post('/api/auth/register', {
+    name: 'زهرا محمدی',
+    email: 'zahra@ut.ac.ir',
+    password: 'pass1234',
+  });
+  const regJson = await regRes.json();
+  assert.equal(regRes.status, 200);
+  assert.equal(regJson.data.user.tokensRemaining, 3);
+  const studentToken = regJson.data.token;
+
+  // ۳) مصرف ۱ توکن هنگام تحلیل داده شخصی
+  const c1 = await post('/api/auth/consume', { action: 'analysis' }, { Authorization: `Bearer ${studentToken}` });
+  const c1Json = await c1.json();
+  assert.equal(c1.status, 200);
+  assert.equal(c1Json.data.user.tokensRemaining, 2);
+
+  // ۴) تولید کد توکن ۱۵ تایی توسط مدیر
+  const vRes = await post('/api/admin/vouchers', { count: 1, tokens: 15, label: 'بسته تست' }, adminHdr);
+  const vJson = await vRes.json();
+  assert.equal(vRes.status, 200);
+  const code = vJson.data[0].code;
+  assert.ok(code.startsWith('AGRI-'));
+
+  // ۵) شارژ حساب دانشجو با کد لایسنس
+  const rdm = await post('/api/auth/redeem', { code }, { Authorization: `Bearer ${studentToken}` });
+  const rdmJson = await rdm.json();
+  assert.equal(rdm.status, 200);
+  assert.equal(rdmJson.data.user.tokensRemaining, 17);
+
+  // ۶) بررسی آمار پنل مدیریت
+  const stRes = await fetch(`${BASE}/api/admin/stats`, { headers: adminHdr });
+  const stJson = await stRes.json();
+  assert.equal(stJson.data.totalUsers, 1);
+  assert.equal(stJson.data.totalTokensUsed, 1);
+  assert.equal(stJson.data.systemVersion, '2.0.0');
 });

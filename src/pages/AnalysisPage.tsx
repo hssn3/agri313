@@ -17,6 +17,8 @@ interface Props {
   designType: DesignType;
   onBack: () => void;
   onAnalysisDone?: (result: AnalysisResult, data: DataRow[]) => void;
+  onRequireAuth?: (message: string) => void;
+  onUserUpdated?: (user: any) => void;
 }
 
 type Tab = 'descriptive' | 'anova' | 'comparison' | 'software' | 'charts' | 'tutor' | 'report';
@@ -31,7 +33,15 @@ const TABS: { id: Tab; label: string; emoji: string }[] = [
   { id: 'report', label: 'گزارش نهایی', emoji: '📄' },
 ];
 
-export const AnalysisPage: React.FC<Props> = ({ data, config, designType, onBack, onAnalysisDone }) => {
+export const AnalysisPage: React.FC<Props> = ({
+  data,
+  config,
+  designType,
+  onBack,
+  onAnalysisDone,
+  onRequireAuth,
+  onUserUpdated,
+}) => {
   const [currentData, setCurrentData] = useState(data);
   const [method, setMethod] = useState<ComparisonMethod>('DUNCAN');
   const [result, setResult] = useState<AnalysisResult | null>(() => {
@@ -149,7 +159,13 @@ export const AnalysisPage: React.FC<Props> = ({ data, config, designType, onBack
           <TutorPanel report={tutorReport} />
         )}
         {activeTab === 'report' && result && (
-          <FinalReport designType={designType} config={config} result={result} />
+          <FinalReport
+            designType={designType}
+            config={config}
+            result={result}
+            onRequireAuth={onRequireAuth}
+            onUserUpdated={onUserUpdated}
+          />
         )}
         {activeTab !== 'descriptive' && !result && (
           <div className="text-center py-16 text-slate-400">

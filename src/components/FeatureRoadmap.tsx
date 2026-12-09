@@ -6,7 +6,7 @@ interface Feature {
   description: string;
   priority: 'بالا' | 'متوسط' | 'پایین';
   effort: 'کم' | 'متوسط' | 'زیاد';
-  status: 'برنامه‌ریزی شده' | 'در دست بررسی' | 'پیشنهادی';
+  status: 'برنامه‌ریزی شده' | 'در دست بررسی' | 'پیشنهادی' | 'پیاده‌سازی شده ✅';
   source: string;  // از کدام نرم‌افزار الهام گرفته شده
 }
 
@@ -103,11 +103,11 @@ const FEATURES: Feature[] = [
   { category: '👤 سیستم و کاربران',
     name: 'احراز هویت کامل JWT',
     description: 'ثبت‌نام، ورود، بازیابی رمز — با JWT token و refresh token',
-    priority: 'بالا', effort: 'متوسط', status: 'برنامه‌ریزی شده', source: 'Custom Backend' },
+    priority: 'بالا', effort: 'متوسط', status: 'پیاده‌سازی شده ✅', source: 'Custom Backend' },
   { category: '👤 سیستم و کاربران',
     name: 'سیستم اشتراک و توکن',
-    description: 'خرید اشتراک ماهانه/سالانه — هر تحلیل مصرف توکن می‌کند',
-    priority: 'متوسط', effort: 'زیاد', status: 'در دست بررسی', source: 'Custom' },
+    description: 'خرید اشتراک و کد لایسنس — هر تحلیل و خروجی اکسل با سهمیه توکن',
+    priority: 'متوسط', effort: 'زیاد', status: 'پیاده‌سازی شده ✅', source: 'Custom' },
   { category: '👤 سیستم و کاربران',
     name: 'ذخیره‌سازی cloud',
     description: 'پروژه‌ها در سرور ذخیره شوند — قابل دسترس از هر دستگاه',
@@ -133,6 +133,7 @@ const EFFORT_COLOR: Record<string, string> = {
   'زیاد': 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
 };
 const STATUS_COLOR: Record<string, string> = {
+  'پیاده‌سازی شده ✅': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
   'برنامه‌ریزی شده': 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
   'در دست بررسی':    'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
   'پیشنهادی':         'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400',

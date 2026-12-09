@@ -116,13 +116,24 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
   const loadSampleData = () => {
     const sample = getSampleData(designType);
     if (!sample) return;
-    // بارگذاری داده‌های نمونه — فقط ردیف‌هایی که trait‌هایشان با config مطابق دارد
-    const mappedRows: DataRow[] = sample.data.map(r => ({
-      ...r,
-      values: Object.fromEntries(
-        config.traits.map(t => [t, r.values[t] ?? r.values[Object.keys(r.values)[config.traits.indexOf(t)]] ?? ''])
-      ),
-    }));
+    const sampleTraitKeys = Object.keys(sample.data[0]?.values ?? {});
+    const primarySampleKey = sampleTraitKeys[0] || 'Yield';
+    // بارگذاری داده‌های نمونه — در صورت تعریف چند صفت توسط کاربر، برای صفات اضافی مقادیر عددی متناسب تولید می‌شود
+    const mappedRows: DataRow[] = sample.data.map((r, rowIdx) => {
+      const baseNum = parseFloat(r.values[primarySampleKey] ?? '10') || 10;
+      const values = Object.fromEntries(
+        config.traits.map((t, tIdx) => {
+          if (r.values[t] !== undefined && r.values[t] !== '') return [t, r.values[t]];
+          const byIndexKey = sampleTraitKeys[tIdx];
+          if (byIndexKey && r.values[byIndexKey] !== undefined && r.values[byIndexKey] !== '') {
+            return [t, r.values[byIndexKey]];
+          }
+          const factor = 1 + tIdx * 0.35 + ((rowIdx % 3) - 1) * 0.04;
+          return [t, (Math.round(baseNum * factor * 100) / 100).toString()];
+        })
+      );
+      return { ...r, values };
+    });
     // ساختار طرح (تعداد تیمار/تکرار/فاکتورها) از نمونه گرفته می‌شود،
     // ولی صفات انتخابی کاربر حفظ می‌شوند تا ستون‌های جدول عوض نشوند
     onConfigChange?.({ ...sample.config, traits: config.traits });

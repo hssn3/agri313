@@ -1069,12 +1069,13 @@ export class StatsEngine {
 
     const datalines = data.slice(0, 40).map(d => {
       const v = d.values[mainTrait] ?? '.';
+      const safeTrt = String(d.treatment || 'T').trim().replace(/\s+/g, '_');
       if (designType === DesignType.CRD) {
-        return `  ${d.rep}  ${d.treatment}  ${v}`;
+        return `  ${d.rep}  ${safeTrt}  ${v}`;
       } else if (designType === DesignType.RCBD) {
-        return `  ${d.rep}  ${d.treatment}  ${v}`;
+        return `  ${d.rep}  ${safeTrt}  ${v}`;
       } else if (designType === DesignType.LSD) {
-        return `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${d.treatment}  ${v}`;
+        return `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${v}`;
       } else if (designType === DesignType.FACTORIAL) {
         return `  ${d.rep}  ${d.factorA ?? 1}  ${d.factorB ?? 1}  ${v}`;
       } else {
