@@ -3,8 +3,7 @@
  * محاسبات آماری سمت مرورگر انجام می‌شود (localEngine.ts)؛ سرور فقط CSV و Excel را می‌داند.
  */
 import type { DataRow, ExperimentalConfig, DesignType, AnalysisResult } from '../types';
-
-const BASE = '/api';
+import { API_BASE as BASE } from './apiBase';
 
 export async function parseCSV(csv: string, traits: string[]): Promise<{ rows: DataRow[]; headers: string[] }> {
   const res = await fetch(`${BASE}/analysis/parse-csv`, {

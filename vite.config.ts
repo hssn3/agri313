@@ -4,7 +4,8 @@ import path from 'path';
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  base: process.env.VITE_BASE_PATH || (command === 'serve' ? '/' : '/agri/'),
   plugins: [react()],
   css: {
     postcss: {
@@ -35,4 +36,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

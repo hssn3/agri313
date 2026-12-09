@@ -17,7 +17,7 @@ export function runLocalAnalysis(params: {
   const traitStats = StatsEngine.calculateStats(data, traits);
 
   let anovaResults: AnalysisResult['anovaResults'] = {};
-  if (designType === 'CRD') anovaResults = StatsEngine.crdAnova(data, traits, config);
+  if (designType === 'CRD') anovaResults = StatsEngine.crdAnova(data, traits);
   else if (designType === 'RCBD') anovaResults = StatsEngine.rcbdAnova(data, traits, config);
   else if (designType === 'LSD') anovaResults = StatsEngine.lsdAnova(data, traits, config);
   else if (designType === 'FACTORIAL') anovaResults = StatsEngine.factorialAnova(data, traits, config);

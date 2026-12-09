@@ -10,9 +10,10 @@ dist-server/
 .env.local
 .env.production
 
-# Logs
+# Logs & Passenger runtime
 *.log
 logs/
+tmp/
 shots/
 tests/*.out.*
 npm-debug.log*

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE } from '../services/apiBase';
 
 interface User {
   id: string; email: string; name: string; role: string;
@@ -13,8 +14,8 @@ export const AdminPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/admin/users').then(r => r.json()),
-      fetch('/api/admin/stats').then(r => r.json()),
+      fetch(`${API_BASE}/admin/users`).then(r => r.json()),
+      fetch(`${API_BASE}/admin/stats`).then(r => r.json()),
     ]).then(([u, s]) => {
       if (u.success) setUsers(u.data);
       if (s.success) setStats(s.data);
