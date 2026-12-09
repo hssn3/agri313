@@ -1,5 +1,5 @@
 /**
- * types/index.ts — تمام تایپ‌های مشترک پروژه
+ * types/index.ts — تایپ‌های جامع سامانه تحلیل آماری SmartAgri نسخه ۲ (مبتنی بر کتاب دکتر پیغمبری)
  */
 
 export enum DesignType {
@@ -10,7 +10,7 @@ export enum DesignType {
   SPLIT_PLOT = 'SPLIT_PLOT',
 }
 
-export type ComparisonMethod = 'DUNCAN' | 'TUKEY' | 'LSD';
+export type ComparisonMethod = 'DUNCAN' | 'TUKEY' | 'LSD' | 'DUNNETT' | 'SNK';
 
 export interface DesignInfo {
   id: DesignType;
@@ -18,8 +18,10 @@ export interface DesignInfo {
   englishTitle: string;
   abbreviation: string;
   description: string;
-  icon: string; // emoji or icon name
+  icon: string;
   color: string;
+  bookChapter?: string; // فصل متناظر در کتاب دکتر پیغمبری
+  bookPages?: string;   // صفحات متناظر در کتاب
 }
 
 export interface ExperimentalConfig {
@@ -33,6 +35,7 @@ export interface ExperimentalConfig {
   researcherName?: string;
   location?: string;
   year?: string;
+  bookReference?: string; // ارجاع به مثال کتاب دکتر پیغمبری
 }
 
 export interface DataRow {
@@ -74,17 +77,51 @@ export interface AnovaSource {
   fTab01: number;
   significance: 'ns' | '*' | '**';
   pValue: number;
+  ems?: string; // امید ریاضی میانگین مربعات بر طبق کتاب پیغمبری
+}
+
+export interface MissingPlotEstimation {
+  rowId?: string;
+  treatment: string;
+  rep?: number;
+  row?: number;
+  col?: number;
+  estimatedValue: number;
+  formula: string;
+  note: string;
+}
+
+export interface NumericalFormulaStep {
+  label: string;
+  symbol: string;
+  formulaTex: string;
+  calculationStr: string;
+  resultValue: number | string;
+  note?: string;
 }
 
 export interface AnovaResult {
   traitName: string;
   sources: AnovaSource[];
+  cf?: number;                 // فاکتور تصحیح (Correction Factor)
+  grandTotal?: number;         // مجموع کل مشاهدات G
+  grandMean?: number;          // میانگین کل مشاهدات
+  cv?: number;                 // ضریب تغییرات آزمایشی CV%
+  cvA?: number;                // ضریب تغییرات خطای الف (کرت اصلی)
+  cvB?: number;                // ضریب تغییرات خطای ب (کرت فرعی)
+  relativeEfficiency?: number; // سودمندی/کارآیی نسبی RE% نسبت به CRD
+  missingPlot?: MissingPlotEstimation; // اطلاعات برآورد داده گمشده
+  bookCitation?: string;       // شماره بخش و صفحه کتاب دکتر پیغمبری
+  formulaSteps?: NumericalFormulaStep[]; // گام‌های دقیق ریاضی با جای‌گذاری عددی
 }
 
 export interface MeanGroup {
   name: string;
   mean: number;
   letter: string;
+  repCount?: number;
+  diffWithControl?: number;
+  isDifferentFromControl?: boolean;
 }
 
 export interface PostHocResult {
@@ -94,6 +131,20 @@ export interface PostHocResult {
   isSignificant: boolean;
   mse: number;
   dfE: number;
+  criticalValue?: number;
+  lsrTable?: Record<number, number>; // مقادیر بحرانی دانکن (LSR) در دامنه‌های مختلف
+  controlName?: string;
+}
+
+export interface OrthogonalContrast {
+  name: string;
+  coefficients: number[];
+  ss: number;
+  df: number;
+  ms: number;
+  fCalc: number;
+  pValue: number;
+  significance: 'ns' | '*' | '**';
 }
 
 export interface CorrelationMatrix {
@@ -110,28 +161,32 @@ export interface RegressionResult {
   equation: string;
 }
 
+export interface SoftwareCodePack {
+  sasCode: string;
+  sasOutput: string;
+  rCode: string;
+  spssCode: string;
+  mstatCode: string;
+  bookCitation: string;
+}
+
+export interface InteractionSlice {
+  factorLevel: string;
+  fCalc: number;
+  df: number;
+  ss: number;
+  ms: number;
+  pValue: number;
+  significance: 'ns' | '*' | '**';
+}
+
 export interface AnalysisResult {
   traitStats: Record<string, TraitStats>;
   anovaResults: Record<string, AnovaResult>;
   postHocResults: Record<string, PostHocResult>;
   correlationMatrix?: CorrelationMatrix;
   regressionResults?: RegressionResult[];
-}
-
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: 'admin' | 'user';
-  createdAt: string;
-  isActive: boolean;
-  tokensUsed: number;
-  tokensLimit: number;
-}
-
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  message?: string;
+  contrasts?: Record<string, OrthogonalContrast[]>;
+  softwareCode?: SoftwareCodePack;
+  interactionSlices?: Record<string, InteractionSlice[]>;
 }

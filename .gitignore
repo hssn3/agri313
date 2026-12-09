@@ -12,6 +12,7 @@ dist-server/
 
 # Logs & Passenger runtime
 *.log
+*.bak.*
 logs/
 tmp/
 shots/

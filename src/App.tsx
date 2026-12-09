@@ -8,12 +8,16 @@ import { AnalysisPage } from './pages/AnalysisPage';
 import { AdminPage } from './pages/AdminPage';
 import { ProjectHistory } from './components/ProjectHistory';
 import { FeatureRoadmap } from './components/FeatureRoadmap';
+import { ComprehensiveBookGuide } from './components/ComprehensiveBookGuide';
 import { HistoryStore, ProjectRecord } from './services/historyStore';
+import { getSampleData } from './services/sampleData';
+import { runLocalAnalysis } from './services/localEngine';
+import { BOOK_URL } from './services/apiBase';
 import { DESIGNS as DESIGN_LIST } from './constants';
 
 type AppView = 'HOME' | 'CONFIG' | 'TABLE' | 'ANALYSIS' | 'ADMIN' | 'HISTORY';
 
-const APP_VERSION = (window as any).__APP_VERSION__ ?? '1.3.0';
+const APP_VERSION = (window as any).__APP_VERSION__ ?? '2.0.0';
 
 const App: React.FC = () => {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -25,6 +29,7 @@ const App: React.FC = () => {
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [projectCount, setProjectCount] = useState(0);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -44,8 +49,48 @@ const App: React.FC = () => {
     scrollTop();
   };
 
+  // اجرای سریع مثال کتاب در ۱ کلیک
+  const handleQuickDemo = (designId: string) => {
+    const dType = designId as DesignType;
+    const sample = getSampleData(dType);
+    if (!sample) return;
+
+    setSelectedDesign(dType);
+    setConfig(sample.config);
+    setTableData(sample.data);
+
+    try {
+      const res = runLocalAnalysis({
+        data: sample.data,
+        traits: sample.config.traits,
+        designType: dType,
+        config: sample.config,
+        method: 'DUNCAN',
+      });
+      setLastResult(res);
+
+      const designInfo = DESIGN_LIST.find(d => d.id === dType);
+      const payload = {
+        title: `${sample.title} (مثال کتاب دکتر پیغمبری)`,
+        designType: dType,
+        designTitle: designInfo?.title ?? dType,
+        researcherName: sample.config.researcherName ?? 'دکتر سیدعلی پیغمبری',
+        config: sample.config,
+        data: sample.data,
+        result: res,
+      };
+      const rec = HistoryStore.save(payload);
+      setActiveProjectId(rec.id);
+      setHistoryRefresh(n => n + 1);
+    } catch (e) {
+      console.error('Error running quick demo:', e);
+    }
+
+    setView('ANALYSIS');
+    scrollTop();
+  };
+
   // ذخیره نتیجه تحلیل در history
-  // ذخیرهٔ نتیجه: بار اول رکورد جدید، اجراهای بعدی همان رکورد به‌روزرسانی می‌شود
   const handleAnalysisDone = useCallback((result: AnalysisResult, data: DataRow[], cfg: ExperimentalConfig, design: DesignType) => {
     setLastResult(result);
     const designInfo = DESIGN_LIST.find(d => d.id === design);
@@ -94,7 +139,7 @@ const App: React.FC = () => {
           </button>
 
           {/* Nav Links */}
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* breadcrumb */}
             {view !== 'HOME' && view !== 'HISTORY' && view !== 'ADMIN' && (
               <div className="hidden md:flex items-center gap-1 text-xs text-slate-400 ml-2">
@@ -118,6 +163,26 @@ const App: React.FC = () => {
               )}
             </button>
 
+            {/* راهنمای جامع و مرجع علمی */}
+            <button
+              onClick={() => setGuideOpen(true)}
+              title="راهنمای جامع علمی، فلوچارت انتخاب طرح و مفاهیم کتاب"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
+            >
+              🎓 راهنمای جامع علمی
+            </button>
+
+            {/* منبع: کتاب دیجیتال دکتر پیغمبری */}
+            <a
+              href={BOOK_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="مشاهده متن کامل و اسکن‌های کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold hover:bg-emerald-100 transition-colors"
+            >
+              📖 کتاب منبع
+            </a>
+
             <button onClick={() => { setView('ADMIN'); scrollTop(); }}
               title="پنل مدیریت"
               className={`p-2 rounded-xl border transition-colors text-sm ${view === 'ADMIN' ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500'}`}>
@@ -139,21 +204,21 @@ const App: React.FC = () => {
           <div className="space-y-12">
             {/* Hero */}
             <section className="text-center pt-8 pb-4">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 text-xs font-bold mb-6">
-                🌾 پلتفرم تحلیل آماری طرح‌های آزمایشی کشاورزی
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold mb-6">
+                🌾 نسخه ۲ جامع: منطبق بر کتاب «طرح‌های آزمایشی در علوم کشاورزی» — دکتر سیدعلی پیغمبری (دانشگاه تهران)
               </div>
               <h1 className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white mb-4 leading-tight">
-                محاسبه هوشمند<br />
+                سامانه هوشمند تحلیل و آموزش<br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500">
-                  طرح‌های آزمایشی کشاورزی
+                  طرح‌های آزمایشی در علوم کشاورزی
                 </span>
               </h1>
-              <p className="max-w-2xl mx-auto text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-                تحلیل کامل ANOVA، مقایسه میانگین Duncan/Tukey/LSD، همبستگی و رگرسیون.
-                مستقل از اینترنت — بدون نیاز به API — خروجی Excel و PDF.
+              <p className="max-w-3xl mx-auto text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                تحلیل کامل واریانس (ANOVA)، محاسبه ضریب تغییرات (CV%)، خطاهای چندگانه، برآورد داده گمشده یتس،
+                آزمون‌های مقایسه میانگین دانکن، توکی، LSD و دانت همراه با <strong>تولید کدهای رسمی SAS و R</strong> برای دفاع و مقالات علمی.
               </p>
               <div className="flex items-center justify-center gap-8 mt-8 flex-wrap">
-                {[['5','طرح آزمایشی'],['3','روش مقایسه'],['100%','محاسبات محلی'],[String(projectCount || '∞'),'پروژه ذخیره‌شده']].map(([n,l]) => (
+                {[['۵','طرح استاندارد'],['۵','آزمون مقایسه میانگین'],['۴۲۲','صفحه کتاب منبع'],['۱۰۰٪','کدهای SAS و R']].map(([n,l]) => (
                   <div key={l} className="text-center">
                     <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{n}</p>
                     <p className="text-xs text-slate-500 mt-1">{l}</p>
@@ -164,9 +229,27 @@ const App: React.FC = () => {
 
             {/* Design Cards */}
             <section>
-              <h2 className="text-xl font-black text-slate-700 dark:text-slate-200 mb-4">طرح آزمایشی خود را انتخاب کنید</h2>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-black text-slate-700 dark:text-slate-200">
+                  طرح آزمایشی خود را انتخاب کنید یا مثال کتاب را با ۱ کلیک اجرا نمایید:
+                </h2>
+                <button
+                  onClick={() => setGuideOpen(true)}
+                  className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                >
+                  <span>کدام طرح مناسب آزمایش من است؟</span>
+                  <span>←</span>
+                </button>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {DESIGNS.map(d => <DesignCard key={d.id} design={d} onClick={handleDesignSelect} />)}
+                {DESIGNS.map(d => (
+                  <DesignCard
+                    key={d.id}
+                    design={d}
+                    onClick={handleDesignSelect}
+                    onQuickDemo={handleQuickDemo}
+                  />
+                ))}
               </div>
             </section>
 
@@ -187,9 +270,9 @@ const App: React.FC = () => {
             {/* Features */}
             <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {[
-                { icon:'🧮', title:'محاسبات دقیق', desc:'موتور محاسباتی با F/t/q عددی دقیق و Shapiro-Wilk واقعی' },
-                { icon:'📊', title:'گزارش جامع', desc:'تفسیر فارسی rule-based + خروجی Excel و PDF قابل چاپ' },
-                { icon:'🎲', title:'داده نمونه', desc:'داده‌های واقعی از Gomez&Gomez، Steel&Torrie، Cochran&Cox' },
+                { icon:'🧮', title:'محاسبات دستی عددی و جبری', desc:'جای‌گذاری مقادیر عددی واقعی در فرمول‌های کتاب (CF, SS, MS, F) مناسب ارائه به استاد' },
+                { icon:'💻', title:'تولید کدهای SAS و R', desc:'سینتکس رسمی PROC GLM در SAS و agricolae در R همراه با شبیه‌سازی دقیق خروجی سیستم SAS' },
+                { icon:'📖', title:'کتاب منبع دیجیتال ورق‌زدنی', desc:'تطبیق صفحه به صفحه متن با اسکن‌های کتاب دکتر پیغمبری انتشارات دانشگاه تهران' },
               ].map(({ icon, title, desc }) => (
                 <div key={title} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 flex gap-4">
                   <span className="text-3xl">{icon}</span>
@@ -260,20 +343,33 @@ const App: React.FC = () => {
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 py-8 px-6 text-center text-sm text-slate-400 no-print">
         <p className="font-bold">SmartAgri Analyze v{APP_VERSION} &copy; 2024</p>
-        <p className="text-xs mt-1">مستقل از اینترنت | بدون AI API | تمام محاسبات محلی</p>
-        <button
-          onClick={() => {
-            const cl = `# CHANGELOG\nبرای مشاهده تاریخچه کامل فایل CHANGELOG.md را ببینید.\n\nنسخه فعلی: ${APP_VERSION}`;
-            alert(cl);
-          }}
-          className="text-xs text-slate-400 hover:text-blue-500 transition-colors mt-2 underline"
-        >
-          مشاهده changelog
-        </button>
+        <p className="text-xs mt-1">
+          بر اساس مرجع علمی: کتاب «طرح‌های آزمایشی در علوم کشاورزی» تألیف دکتر سیدعلی پیغمبری — دانشگاه تهران
+        </p>
+        <div className="flex items-center justify-center gap-4 mt-2">
+          <button
+            onClick={() => setGuideOpen(true)}
+            className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            راهنمای علمی و مفاهیم کتاب
+          </button>
+          <span>•</span>
+          <a
+            href={BOOK_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-blue-500 hover:underline"
+          >
+            مشاهده کتاب دیجیتال
+          </a>
+        </div>
       </footer>
 
       {/* Floating Roadmap Button */}
       <FeatureRoadmap />
+
+      {/* Comprehensive Book Guide Modal */}
+      <ComprehensiveBookGuide isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 };

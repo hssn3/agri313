@@ -7,8 +7,9 @@ cd "$APP_DIR"
 
 COMMIT_MSG="${1:-Deploy SmartAgri Analyze update}"
 
-export GOMAXPROCS="${GOMAXPROCS:-2}"
-export UV_THREADPOOL_SIZE="${UV_THREADPOOL_SIZE:-2}"
+export GOMAXPROCS="${GOMAXPROCS:-1}"
+export UV_THREADPOOL_SIZE="${UV_THREADPOOL_SIZE:-1}"
+export RAYON_NUM_THREADS="${RAYON_NUM_THREADS:-1}"
 
 echo "[agri313] 1/4 Building independent Frontend (dist/) & Backend (dist-server/)..."
 npm run build

@@ -1,6 +1,6 @@
 /**
- * localEngine.ts — اجرای محاسبات مستقیماً در مرورگر (fallback)
- * وقتی backend در دسترس نیست، محاسبات client-side انجام می‌شود
+ * localEngine.ts — اجرای محاسبات مستقیماً در مرورگر (کلاینت)
+ * تحلیل کامل آماری، تجزیه واریانس، مقایسه میانگین و تولید کدهای نرم‌افزاری
  */
 import { StatsEngine } from '../engine/statsEngine';
 import type { DataRow, ExperimentalConfig, DesignType, ComparisonMethod, AnalysisResult } from '../types';
@@ -17,7 +17,7 @@ export function runLocalAnalysis(params: {
   const traitStats = StatsEngine.calculateStats(data, traits);
 
   let anovaResults: AnalysisResult['anovaResults'] = {};
-  if (designType === 'CRD') anovaResults = StatsEngine.crdAnova(data, traits);
+  if (designType === 'CRD') anovaResults = StatsEngine.crdAnova(data, traits, config);
   else if (designType === 'RCBD') anovaResults = StatsEngine.rcbdAnova(data, traits, config);
   else if (designType === 'LSD') anovaResults = StatsEngine.lsdAnova(data, traits, config);
   else if (designType === 'FACTORIAL') anovaResults = StatsEngine.factorialAnova(data, traits, config);
@@ -42,5 +42,8 @@ export function runLocalAnalysis(params: {
     }
   }
 
-  return { traitStats, anovaResults, postHocResults, correlationMatrix, regressionResults };
+  // تولید کدهای نرم‌افزارهای SAS, R, SPSS و MSTAT-C مطابق فصل‌های کتاب دکتر پیغمبری
+  const softwareCode = StatsEngine.generateSoftwareCode(data, traits, designType, config, anovaResults);
+
+  return { traitStats, anovaResults, postHocResults, correlationMatrix, regressionResults, softwareCode };
 }

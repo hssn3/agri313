@@ -1,13 +1,14 @@
 import React from 'react';
-import { DesignInfo } from '../types';
-import { DESIGN_COLORS } from '../constants';
+import type { DesignInfo } from '../types/index.js';
+import { DESIGN_COLORS } from '../constants.js';
 
 interface Props {
   design: DesignInfo;
   onClick: (id: string) => void;
+  onQuickDemo?: (id: string) => void;
 }
 
-export const DesignCard: React.FC<Props> = ({ design, onClick }) => {
+export const DesignCard: React.FC<Props> = ({ design, onClick, onQuickDemo }) => {
   const c = DESIGN_COLORS[design.color] || DESIGN_COLORS.blue;
   return (
     <div
@@ -27,9 +28,29 @@ export const DesignCard: React.FC<Props> = ({ design, onClick }) => {
       <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1">
         {design.description}
       </p>
-      <div className={`text-xs font-bold flex items-center gap-1 ${c.text}`}>
-        <span>انتخاب این طرح</span>
-        <span className="group-hover:translate-x-[-4px] transition-transform">←</span>
+
+      {design.bookChapter && (
+        <div className="pt-3 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-slate-600 dark:text-slate-300 flex flex-col gap-0.5">
+          <span className="font-bold text-emerald-800 dark:text-emerald-300">📖 {design.bookChapter}</span>
+          <span className="text-slate-400 dark:text-slate-400 text-[10px]">{design.bookPages}</span>
+        </div>
+      )}
+
+      <div className="pt-2 flex flex-col gap-2 mt-auto">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickDemo?.(design.id);
+          }}
+          className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-md transition-all hover:scale-[1.02] flex items-center justify-center gap-1.5"
+        >
+          <span>⚡ اجرای فوری مثال کتاب (۱ کلیک)</span>
+        </button>
+        <div className={`text-xs font-bold flex items-center justify-between ${c.text} pt-1`}>
+          <span>ورود دادهٔ اختصاصی و تنظیم دستی</span>
+          <span className="group-hover:translate-x-[-4px] transition-transform">←</span>
+        </div>
       </div>
     </div>
   );

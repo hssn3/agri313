@@ -1,4 +1,4 @@
-import { DesignType, DesignInfo } from './types';
+import { DesignType, DesignInfo } from './types/index.js';
 
 export const DESIGNS: DesignInfo[] = [
   {
@@ -9,15 +9,19 @@ export const DESIGNS: DesignInfo[] = [
     description: 'ساده‌ترین طرح آزمایشی. تیمارها به صورت کاملاً تصادفی به واحدهای آزمایشی یکنواخت اختصاص می‌یابند. مناسب برای محیط‌های کنترل‌شده (گلخانه، آزمایشگاه).',
     icon: '🎲',
     color: 'blue',
+    bookChapter: 'بخش سوم: طرح کاملاً تصادفی',
+    bookPages: 'ص ۲۷–۶۵ (مثال ۱-۳ ص ۳۲ و مثال ۳-۲ ص ۴۳)',
   },
   {
     id: DesignType.RCBD,
     title: 'طرح بلوک‌های کامل تصادفی',
     englishTitle: 'Randomized Complete Block Design',
     abbreviation: 'RCBD',
-    description: 'با تقسیم واحدهای آزمایشی به بلوک‌های همگن، تغییرات محیطی را کنترل می‌کند. پرکاربردترین طرح در تحقیقات مزرعه‌ای.',
+    description: 'با تقسیم واحدهای آزمایشی به بلوک‌های همگن، تغییرات محیطی یک‌طرفه را کنترل می‌کند. پرکاربردترین طرح در تحقیقات مزرعه‌ای با برآورد داده گمشده و کارآیی نسبی.',
     icon: '🔲',
     color: 'green',
+    bookChapter: 'بخش چهارم: طرح بلوک‌های کامل تصادفی',
+    bookPages: 'ص ۸۷–۱۱۵ (مثال ۱-۴ ص ۹۱ و مثال ۲-۴ داده گمشده ص ۹۴)',
   },
   {
     id: DesignType.LSD,
@@ -27,24 +31,30 @@ export const DESIGNS: DesignInfo[] = [
     description: 'تغییرات در دو جهت عمود بر هم (سطر و ستون) را کنترل می‌کند. تعداد تیمار = تعداد ردیف = تعداد ستون.',
     icon: '⬛',
     color: 'purple',
+    bookChapter: 'بخش پنجم: طرح مربع لاتین',
+    bookPages: 'ص ۱۲۵–۱۵۵ (مثال ۱-۵ ص ۱۳۰)',
   },
   {
     id: DesignType.FACTORIAL,
     title: 'طرح فاکتوریل',
     englishTitle: 'Factorial Design',
     abbreviation: 'Factorial',
-    description: 'اثرات دو یا چند عامل و اثرات متقابل آن‌ها را همزمان بررسی می‌کند. در قالب بلوک‌های کامل تصادفی اجرا می‌شود.',
+    description: 'اثرات دو یا چند عامل و اثرات متقابل آن‌ها را همزمان بررسی می‌کند. قابلیت تفکیک اثرات ساده، اصلی و متقابل.',
     icon: '⚙️',
     color: 'orange',
+    bookChapter: 'بخش هشتم: آزمایش‌های فاکتوریل',
+    bookPages: 'ص ۱۹۹–۲۴۵ (مثال ۲-۸ ص ۲۰۹)',
   },
   {
     id: DesignType.SPLIT_PLOT,
     title: 'طرح کرت‌های خرد شده',
     englishTitle: 'Split-Plot Design',
     abbreviation: 'Split-Plot',
-    description: 'برای عواملی که دقت متفاوت نیاز دارند. عامل اصلی در کرت‌های بزرگ و عامل فرعی در کرت‌های کوچک‌تر اعمال می‌شود.',
+    description: 'برای عواملی که دقت متفاوت نیاز دارند. دارای دو منبع خطای آزمایشی (خطای الف برای کرت اصلی و خطای ب برای کرت فرعی).',
     icon: '📐',
     color: 'red',
+    bookChapter: 'بخش یازدهم: طرح کرت‌های خرد شده',
+    bookPages: 'ص ۳۱۳–۳۳۸ (مثال ۱-۱۱ ص ۳۱۸)',
   },
 ];
 

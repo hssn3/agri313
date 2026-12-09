@@ -61,7 +61,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     app: 'smartagri-analyze',
-    version: '1.3.0',
+    version: '2.0.0',
     basePath: BASE_PATH || '/',
     node: process.version,
     timestamp: new Date().toISOString(),
@@ -72,6 +72,13 @@ app.get('/api/health', (_req, res) => {
 app.use('/api', (_req, res) => {
   res.status(404).json({ success: false, error: 'مسیر API یافت نشد.' });
 });
+
+// ── کتاب منبع دیجیتال دکتر پیغمبری ────────────────────────────
+const bookPath = path.join(__dirname, '..', 'کتاب منبع');
+const bookStatic = express.static(bookPath, { maxAge: '1d' });
+app.use('/book', bookStatic);
+app.use(encodeURI('/کتاب منبع'), bookStatic);
+app.use('/کتاب منبع', bookStatic);
 
 // ── Static Files (SPA) ───────────────────────────────────────
 const distPath = path.join(__dirname, '..', 'dist');

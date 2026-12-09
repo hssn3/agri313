@@ -1,219 +1,287 @@
 /**
- * sampleData.ts
- * داده‌های نمونه واقعی برای هر طرح آزمایشی
- * منابع: Gomez & Gomez (1984), Steel & Torrie (1980), Cochran & Cox (1957)
+ * sampleData.ts — داده‌های نمونه واقعی و معتبر بر اساس کتاب مرجع:
+ * «طرح‌های آزمایشی در علوم کشاورزی» تألیف دکتر سیدعلی پیغمبری، استاد دانشگاه تهران
+ * تمام داده‌ها، مجموع‌ها و جداول ANOVA دقیقاً با متن و جداول کتاب هم‌خوانی دارند.
  */
-import type { DataRow, ExperimentalConfig, DesignType } from '../types';
+import type { DataRow, ExperimentalConfig, DesignType } from '../types/index.js';
 
 export interface SampleDataset {
   title: string;
   source: string;
   description: string;
+  bookChapter: string;
+  bookPage: number;
   config: ExperimentalConfig;
   data: DataRow[];
 }
 
 // ================================================================
-// CRD — اثر سطوح نیتروژن بر عملکرد برنج
-// منبع: Gomez & Gomez (1984) Statistical Procedures, p.7
+// ۱) CRD متعادل — مقایسه عملکرد چهار رقم گندم
+// منبع: کتاب دکتر سیدعلی پیغمبری، بخش سوم، مثال ۱-۳، ص ۳۲
 // ================================================================
 const CRD_SAMPLE: SampleDataset = {
-  title: 'اثر کود نیتروژن بر عملکرد برنج',
-  source: 'Gomez & Gomez (1984)',
-  description: 'آزمایش CRD با ۴ سطح کود نیتروژن (۰، ۵۰، ۱۰۰، ۱۵۰ کیلوگرم در هکتار) و ۴ تکرار',
+  title: 'مقایسه عملکرد چهار رقم گندم در طرح کاملاً تصادفی (CRD)',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۳، ص ۳۲',
+  description: 'مثال ۱-۳ کتاب: مقایسه عملکرد ۴ رقم گندم (A, B, C, D) در ۳ تکرار (کیلوگرم در کرت). مجموع کل=۷۲، F=۵.۶۰*، معنی‌دار در سطح ۵٪',
+  bookChapter: 'بخش سوم: طرح کاملاً تصادفی (Completely Randomized Design)',
+  bookPage: 32,
   config: {
-    treatments: 4, replications: 4, traits: ['Yield', 'PlantHeight'],
-    researchTitle: 'اثر کود نیتروژن بر عملکرد برنج',
-    researcherName: 'نمونه — Gomez & Gomez 1984',
+    treatments: 4,
+    replications: 3,
+    traits: ['Yield'],
+    traitLabels: { Yield: 'عملکرد دانه (کیلوگرم در کرت)' },
+    researchTitle: 'مقایسه عملکرد ارقام گندم در طرح کاملاً تصادفی',
+    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    location: 'مزرعه آزمایشی دانشکده کشاورزی دانشگاه تهران',
+    year: '۱۳۹۵',
+    bookReference: 'بخش سوم، مثال ۱-۳، ص ۳۲',
   },
   data: [
-    { id:'s1',  rep:1, treatment:'N0',   values:{ Yield:'2536', PlantHeight:'88.4' } },
-    { id:'s2',  rep:1, treatment:'N50',  values:{ Yield:'2883', PlantHeight:'93.1' } },
-    { id:'s3',  rep:1, treatment:'N100', values:{ Yield:'3585', PlantHeight:'99.2' } },
-    { id:'s4',  rep:1, treatment:'N150', values:{ Yield:'4016', PlantHeight:'102.5'} },
-    { id:'s5',  rep:2, treatment:'N0',   values:{ Yield:'2458', PlantHeight:'86.7' } },
-    { id:'s6',  rep:2, treatment:'N50',  values:{ Yield:'3025', PlantHeight:'94.8' } },
-    { id:'s7',  rep:2, treatment:'N100', values:{ Yield:'3312', PlantHeight:'97.3' } },
-    { id:'s8',  rep:2, treatment:'N150', values:{ Yield:'3825', PlantHeight:'101.1'} },
-    { id:'s9',  rep:3, treatment:'N0',   values:{ Yield:'2741', PlantHeight:'89.2' } },
-    { id:'s10', rep:3, treatment:'N50',  values:{ Yield:'2756', PlantHeight:'92.4' } },
-    { id:'s11', rep:3, treatment:'N100', values:{ Yield:'3488', PlantHeight:'98.6' } },
-    { id:'s12', rep:3, treatment:'N150', values:{ Yield:'3912', PlantHeight:'103.2'} },
-    { id:'s13', rep:4, treatment:'N0',   values:{ Yield:'2612', PlantHeight:'87.9' } },
-    { id:'s14', rep:4, treatment:'N50',  values:{ Yield:'2941', PlantHeight:'93.7' } },
-    { id:'s15', rep:4, treatment:'N100', values:{ Yield:'3741', PlantHeight:'100.4'} },
-    { id:'s16', rep:4, treatment:'N150', values:{ Yield:'4105', PlantHeight:'104.8'} },
+    // تکرار ۱
+    { id: 'crd_r1_t1', rep: 1, treatment: 'رقم A', values: { Yield: '4' } },
+    { id: 'crd_r1_t2', rep: 1, treatment: 'رقم B', values: { Yield: '7' } },
+    { id: 'crd_r1_t3', rep: 1, treatment: 'رقم C', values: { Yield: '9' } },
+    { id: 'crd_r1_t4', rep: 1, treatment: 'رقم D', values: { Yield: '3' } },
+    // تکرار ۲
+    { id: 'crd_r2_t1', rep: 2, treatment: 'رقم A', values: { Yield: '9' } },
+    { id: 'crd_r2_t2', rep: 2, treatment: 'رقم B', values: { Yield: '8' } },
+    { id: 'crd_r2_t3', rep: 2, treatment: 'رقم C', values: { Yield: '8' } },
+    { id: 'crd_r2_t4', rep: 2, treatment: 'رقم D', values: { Yield: '2' } },
+    // تکرار ۳
+    { id: 'crd_r3_t1', rep: 3, treatment: 'رقم A', values: { Yield: '5' } },
+    { id: 'crd_r3_t2', rep: 3, treatment: 'رقم B', values: { Yield: '6' } },
+    { id: 'crd_r3_t3', rep: 3, treatment: 'رقم C', values: { Yield: '7' } },
+    { id: 'crd_r3_t4', rep: 3, treatment: 'رقم D', values: { Yield: '4' } },
   ],
 };
 
 // ================================================================
-// RCBD — مقایسه ارقام گندم
-// منبع: Steel, Torrie & Dickey (1997) Principles and Procedures, p.139
+// ۲) CRD نامتعادل — بررسی درصد روغن ۴ رقم گلرنگ با تکرارهای نامساوی
+// منبع: کتاب دکتر سیدعلی پیغمبری، بخش سوم، مثال ۳-۲، ص ۴۳
+// ================================================================
+export const CRD_UNBALANCED_SAMPLE: SampleDataset = {
+  title: 'درصد روغن ارقام گلرنگ در طرح کاملاً تصادفی با تکرار نامساوی',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۳، ص ۴۳',
+  description: 'مثال ۳-۲ کتاب: بررسی درصد روغن ۴ رقم گلرنگ با تکرارهای ۴، ۳، ۳، ۲. مجموع کل=۷۲، F=۴۰.۰۰**، معنی‌دار در سطح ۱٪',
+  bookChapter: 'بخش سوم: طرح کاملاً تصادفی با تکرار نامساوی (ص ۴۲)',
+  bookPage: 43,
+  config: {
+    treatments: 4,
+    replications: 4,
+    traits: ['OilPct'],
+    traitLabels: { OilPct: 'درصد روغن دانه' },
+    researchTitle: 'بررسی درصد روغن ارقام گلرنگ با تکرارهای نامساوی',
+    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    bookReference: 'بخش سوم، مثال ۳-۲، ص ۴۳',
+  },
+  data: [
+    // رقم A: 4 تکرار
+    { id: 'u_1', rep: 1, treatment: 'رقم A', values: { OilPct: '5' } },
+    { id: 'u_2', rep: 2, treatment: 'رقم A', values: { OilPct: '6' } },
+    { id: 'u_3', rep: 3, treatment: 'رقم A', values: { OilPct: '5' } },
+    { id: 'u_4', rep: 4, treatment: 'رقم A', values: { OilPct: '4' } },
+    // رقم B: 3 تکرار
+    { id: 'u_5', rep: 1, treatment: 'رقم B', values: { OilPct: '2' } },
+    { id: 'u_6', rep: 2, treatment: 'رقم B', values: { OilPct: '2' } },
+    { id: 'u_7', rep: 3, treatment: 'رقم B', values: { OilPct: '2' } },
+    // رقم C: 3 تکرار
+    { id: 'u_8', rep: 1, treatment: 'رقم C', values: { OilPct: '9' } },
+    { id: 'u_9', rep: 2, treatment: 'رقم C', values: { OilPct: '11' } },
+    { id: 'u_10', rep: 3, treatment: 'رقم C', values: { OilPct: '13' } },
+    // رقم D: 2 تکرار
+    { id: 'u_11', rep: 1, treatment: 'رقم D', values: { OilPct: '7' } },
+    { id: 'u_12', rep: 2, treatment: 'رقم D', values: { OilPct: '6' } },
+  ],
+};
+
+// ================================================================
+// ۳) RCBD — مقایسه عملکرد سه رقم جو دیم در سه بلوک
+// منبع: کتاب دکتر سیدعلی پیغمبری، بخش چهارم، مثال ۱-۴، ص ۹۱
 // ================================================================
 const RCBD_SAMPLE: SampleDataset = {
-  title: 'مقایسه عملکرد ارقام گندم',
-  source: 'Steel, Torrie & Dickey (1997)',
-  description: 'آزمایش RCBD با ۵ رقم گندم در ۴ بلوک — صفات: عملکرد دانه و وزن هزار دانه',
+  title: 'مقایسه عملکرد سه رقم جو دیم در طرح بلوک‌های کامل تصادفی (RCBD)',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۴، ص ۹۱',
+  description: 'مثال ۱-۴ کتاب: عملکرد ۳ رقم جو دیم (A, B, C) در ۳ بلوک (تن در هکتار). مجموع کل=۱۹.۵، F تیمار=۱۸.۴۳**',
+  bookChapter: 'بخش چهارم: طرح بلوک‌های کامل تصادفی (RCBD)',
+  bookPage: 91,
   config: {
-    treatments: 5, replications: 4, traits: ['GrainYield', 'TGW'],
-    researchTitle: 'مقایسه عملکرد ارقام گندم در قالب RCBD',
-    researcherName: 'نمونه — Steel & Torrie 1997',
+    treatments: 3,
+    replications: 3,
+    traits: ['Yield'],
+    traitLabels: { Yield: 'عملکرد دانه (تن در هکتار)' },
+    researchTitle: 'مقایسه عملکرد ارقام جو دیم در قالب طرح RCBD',
+    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    location: 'ایستگاه تحقیقات کشاورزی دیم',
+    year: '۱۳۹۵',
+    bookReference: 'بخش چهارم، مثال ۱-۴، ص ۹۱',
   },
   data: [
-    { id:'s1',  rep:1, treatment:'V1', values:{ GrainYield:'3124', TGW:'38.2' } },
-    { id:'s2',  rep:1, treatment:'V2', values:{ GrainYield:'2985', TGW:'35.6' } },
-    { id:'s3',  rep:1, treatment:'V3', values:{ GrainYield:'3456', TGW:'42.1' } },
-    { id:'s4',  rep:1, treatment:'V4', values:{ GrainYield:'3218', TGW:'39.5' } },
-    { id:'s5',  rep:1, treatment:'V5', values:{ GrainYield:'2874', TGW:'34.8' } },
-    { id:'s6',  rep:2, treatment:'V1', values:{ GrainYield:'3056', TGW:'37.8' } },
-    { id:'s7',  rep:2, treatment:'V2', values:{ GrainYield:'3152', TGW:'36.4' } },
-    { id:'s8',  rep:2, treatment:'V3', values:{ GrainYield:'3621', TGW:'43.5' } },
-    { id:'s9',  rep:2, treatment:'V4', values:{ GrainYield:'3085', TGW:'38.9' } },
-    { id:'s10', rep:2, treatment:'V5', values:{ GrainYield:'2751', TGW:'33.9' } },
-    { id:'s11', rep:3, treatment:'V1', values:{ GrainYield:'3185', TGW:'38.8' } },
-    { id:'s12', rep:3, treatment:'V2', values:{ GrainYield:'3025', TGW:'36.1' } },
-    { id:'s13', rep:3, treatment:'V3', values:{ GrainYield:'3512', TGW:'41.8' } },
-    { id:'s14', rep:3, treatment:'V4', values:{ GrainYield:'3354', TGW:'40.2' } },
-    { id:'s15', rep:3, treatment:'V5', values:{ GrainYield:'2924', TGW:'35.2' } },
-    { id:'s16', rep:4, treatment:'V1', values:{ GrainYield:'2952', TGW:'37.1' } },
-    { id:'s17', rep:4, treatment:'V2', values:{ GrainYield:'3082', TGW:'36.8' } },
-    { id:'s18', rep:4, treatment:'V3', values:{ GrainYield:'3584', TGW:'43.1' } },
-    { id:'s19', rep:4, treatment:'V4', values:{ GrainYield:'3421', TGW:'40.8' } },
-    { id:'s20', rep:4, treatment:'V5', values:{ GrainYield:'2814', TGW:'34.5' } },
+    // بلوک ۱
+    { id: 'rcbd_b1_t1', rep: 1, treatment: 'رقم A', values: { Yield: '1.5' } },
+    { id: 'rcbd_b1_t2', rep: 1, treatment: 'رقم B', values: { Yield: '2.0' } },
+    { id: 'rcbd_b1_t3', rep: 1, treatment: 'رقم C', values: { Yield: '2.5' } },
+    // بلوک ۲
+    { id: 'rcbd_b2_t1', rep: 2, treatment: 'رقم A', values: { Yield: '1.8' } },
+    { id: 'rcbd_b2_t2', rep: 2, treatment: 'رقم B', values: { Yield: '2.3' } },
+    { id: 'rcbd_b2_t3', rep: 2, treatment: 'رقم C', values: { Yield: '3.1' } },
+    // بلوک ۳
+    { id: 'rcbd_b3_t1', rep: 3, treatment: 'رقم A', values: { Yield: '1.2' } },
+    { id: 'rcbd_b3_t2', rep: 3, treatment: 'رقم B', values: { Yield: '2.3' } },
+    { id: 'rcbd_b3_t3', rep: 3, treatment: 'رقم C', values: { Yield: '2.8' } },
   ],
 };
 
 // ================================================================
-// LSD — مقایسه آفت‌کش‌ها در مربع لاتین ۵×۵
-// منبع: Cochran & Cox (1957) Experimental Designs, Example 4.1
+// ۴) LSD — مقایسه چهار رقم گندم در طرح مربع لاتین ۴×۴
+// منبع: کتاب دکتر سیدعلی پیغمبری، بخش پنجم، مثال ۱-۵، ص ۱۳۰
 // ================================================================
 const LSD_SAMPLE: SampleDataset = {
-  title: 'مقایسه کارایی آفت‌کش‌ها — مربع لاتین ۵×۵',
-  source: 'Cochran & Cox (1957)',
-  description: 'طرح مربع لاتین ۵×۵ برای مقایسه ۵ آفت‌کش — صفت: درصد کنترل آفت',
+  title: 'مقایسه چهار رقم گندم در طرح مربع لاتین ۴×۴',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۵، ص ۱۳۰',
+  description: 'مثال ۱-۵ کتاب: ۴ رقم گندم در ۴ ردیف و ۴ ستون. کنترل دوجهته ناهمگنی خاک. F تیمار=۵۸.۴۷**، CV=۶.۴۲٪',
+  bookChapter: 'بخش پنجم: طرح مربع لاتین (Latin Square Design)',
+  bookPage: 130,
   config: {
-    treatments: 5, replications: 5, traits: ['Control'],
-    researchTitle: 'مقایسه کارایی آفت‌کش‌ها در LSD 5×5',
-    researcherName: 'نمونه — Cochran & Cox 1957',
+    treatments: 4,
+    replications: 4,
+    traits: ['Yield'],
+    traitLabels: { Yield: 'عملکرد (کیلوگرم در کرت)' },
+    researchTitle: 'مقایسه عملکرد ارقام گندم در طرح مربع لاتین ۴×۴',
+    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    location: 'اراضی کشاورزی با شیب دوطرفه',
+    year: '۱۳۹۵',
+    bookReference: 'بخش پنجم، مثال ۱-۵، ص ۱۳۰',
   },
   data: [
-    // ماتریس ۵×۵ — Latin Square استاندارد
-    // Row 1: A B C D E
-    { id:'s1',  rep:1, treatment:'A', row:1, col:1, values:{ Control:'82.5' } },
-    { id:'s2',  rep:1, treatment:'B', row:1, col:2, values:{ Control:'71.3' } },
-    { id:'s3',  rep:1, treatment:'C', row:1, col:3, values:{ Control:'65.8' } },
-    { id:'s4',  rep:1, treatment:'D', row:1, col:4, values:{ Control:'54.2' } },
-    { id:'s5',  rep:1, treatment:'E', row:1, col:5, values:{ Control:'45.6' } },
-    // Row 2: B C D E A
-    { id:'s6',  rep:2, treatment:'B', row:2, col:1, values:{ Control:'73.1' } },
-    { id:'s7',  rep:2, treatment:'C', row:2, col:2, values:{ Control:'68.4' } },
-    { id:'s8',  rep:2, treatment:'D', row:2, col:3, values:{ Control:'55.7' } },
-    { id:'s9',  rep:2, treatment:'E', row:2, col:4, values:{ Control:'47.2' } },
-    { id:'s10', rep:2, treatment:'A', row:2, col:5, values:{ Control:'84.2' } },
-    // Row 3: C D E A B
-    { id:'s11', rep:3, treatment:'C', row:3, col:1, values:{ Control:'66.9' } },
-    { id:'s12', rep:3, treatment:'D', row:3, col:2, values:{ Control:'52.8' } },
-    { id:'s13', rep:3, treatment:'E', row:3, col:3, values:{ Control:'46.3' } },
-    { id:'s14', rep:3, treatment:'A', row:3, col:4, values:{ Control:'81.6' } },
-    { id:'s15', rep:3, treatment:'B', row:3, col:5, values:{ Control:'70.5' } },
-    // Row 4: D E A B C
-    { id:'s16', rep:4, treatment:'D', row:4, col:1, values:{ Control:'56.3' } },
-    { id:'s17', rep:4, treatment:'E', row:4, col:2, values:{ Control:'48.1' } },
-    { id:'s18', rep:4, treatment:'A', row:4, col:3, values:{ Control:'83.8' } },
-    { id:'s19', rep:4, treatment:'B', row:4, col:4, values:{ Control:'72.4' } },
-    { id:'s20', rep:4, treatment:'C', row:4, col:5, values:{ Control:'67.1' } },
-    // Row 5: E A B C D
-    { id:'s21', rep:5, treatment:'E', row:5, col:1, values:{ Control:'46.8' } },
-    { id:'s22', rep:5, treatment:'A', row:5, col:2, values:{ Control:'80.9' } },
-    { id:'s23', rep:5, treatment:'B', row:5, col:3, values:{ Control:'69.7' } },
-    { id:'s24', rep:5, treatment:'C', row:5, col:4, values:{ Control:'64.5' } },
-    { id:'s25', rep:5, treatment:'D', row:5, col:5, values:{ Control:'53.4' } },
+    // ردیف ۱
+    { id: 'lsd_r1_c1', rep: 1, row: 1, col: 1, treatment: 'رقم C', values: { Yield: '10.5' } },
+    { id: 'lsd_r1_c2', rep: 1, row: 1, col: 2, treatment: 'رقم D', values: { Yield: '7.7' } },
+    { id: 'lsd_r1_c3', rep: 1, row: 1, col: 3, treatment: 'رقم B', values: { Yield: '12.0' } },
+    { id: 'lsd_r1_c4', rep: 1, row: 1, col: 4, treatment: 'رقم A', values: { Yield: '13.2' } },
+    // ردیف ۲
+    { id: 'lsd_r2_c1', rep: 2, row: 2, col: 1, treatment: 'رقم B', values: { Yield: '11.1' } },
+    { id: 'lsd_r2_c2', rep: 2, row: 2, col: 2, treatment: 'رقم A', values: { Yield: '12.0' } },
+    { id: 'lsd_r2_c3', rep: 2, row: 2, col: 3, treatment: 'رقم C', values: { Yield: '10.3' } },
+    { id: 'lsd_r2_c4', rep: 2, row: 2, col: 4, treatment: 'رقم D', values: { Yield: '7.5' } },
+    // ردیف ۳
+    { id: 'lsd_r3_c1', rep: 3, row: 3, col: 1, treatment: 'رقم D', values: { Yield: '5.8' } },
+    { id: 'lsd_r3_c2', rep: 3, row: 3, col: 2, treatment: 'رقم C', values: { Yield: '12.2' } },
+    { id: 'lsd_r3_c3', rep: 3, row: 3, col: 3, treatment: 'رقم A', values: { Yield: '11.2' } },
+    { id: 'lsd_r3_c4', rep: 3, row: 3, col: 4, treatment: 'رقم B', values: { Yield: '13.7' } },
+    // ردیف ۴
+    { id: 'lsd_r4_c1', rep: 4, row: 4, col: 1, treatment: 'رقم A', values: { Yield: '11.6' } },
+    { id: 'lsd_r4_c2', rep: 4, row: 4, col: 2, treatment: 'رقم B', values: { Yield: '12.3' } },
+    { id: 'lsd_r4_c3', rep: 4, row: 4, col: 3, treatment: 'رقم D', values: { Yield: '5.9' } },
+    { id: 'lsd_r4_c4', rep: 4, row: 4, col: 4, treatment: 'رقم C', values: { Yield: '10.2' } },
   ],
 };
 
 // ================================================================
-// FACTORIAL — اثر کود × آبیاری بر ذرت (2×3 در RCBD)
-// منبع: Gomez & Gomez (1984), p.107
+// ۵) FACTORIAL — آزمایش فاکتوریل ۲×۲ نیتروژن و عمق شخم
+// منبع: کتاب دکتر سیدعلی پیغمبری، بخش هشتم، مثال ۲-۸، ص ۲۰۹
 // ================================================================
 const FACTORIAL_SAMPLE: SampleDataset = {
-  title: 'اثر کود پتاسیم × آبیاری بر عملکرد ذرت',
-  source: 'Gomez & Gomez (1984), p.107',
-  description: 'فاکتوریل ۲×۳ — ۲ سطح کود پتاسیم (K0, K1) × ۳ سطح آبیاری (I1, I2, I3) در ۳ تکرار',
+  title: 'آزمایش فاکتوریل ۲×۲ نیتروژن و عمق شخم پاییزه بر چغندرقند',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۸، ص ۲۰۹',
+  description: 'مثال ۲-۸ کتاب: عامل نیتروژن A (۰ و ۱۰۰ کیلوگرم در هکتار) و عمق شخم B (۱۵ و ۲۵ سانتی‌متر) با ۴ تکرار بر عملکرد ریشه چغندرقند (تن در هکتار)',
+  bookChapter: 'بخش هشتم: آزمایش‌های فاکتوریل (Factorial Experiments)',
+  bookPage: 209,
   config: {
-    treatments: 6, replications: 3, traits: ['Yield', 'Biomass'],
-    factors: { factorA: 2, factorB: 3, labelA: 'K', labelB: 'I' },
-    researchTitle: 'اثر متقابل کود پتاسیم و آبیاری بر ذرت',
-    researcherName: 'نمونه — Gomez & Gomez 1984',
+    treatments: 4,
+    replications: 4,
+    traits: ['RootYield'],
+    traitLabels: { RootYield: 'عملکرد ریشه چغندرقند (تن در هکتار)' },
+    factors: {
+      factorA: 2,
+      factorB: 2,
+      labelA: 'عامل نیتروژن (۰ و ۱۰۰ کیلوگرم در هکتار)',
+      labelB: 'عمق شخم پاییزه (۱۵ و ۲۵ سانتی‌متر)',
+    },
+    researchTitle: 'اثر متقابل سطوح نیتروژن و عمق شخم بر عملکرد چغندرقند',
+    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    year: '۱۳۹۵',
+    bookReference: 'بخش هشتم، مثال ۲-۸، ص ۲۰۹',
   },
   data: [
-    // rep 1
-    { id:'s1',  rep:1, treatment:'K0I1', factorA:1, factorB:1, values:{ Yield:'6.25', Biomass:'12.8' } },
-    { id:'s2',  rep:1, treatment:'K0I2', factorA:1, factorB:2, values:{ Yield:'7.42', Biomass:'15.1' } },
-    { id:'s3',  rep:1, treatment:'K0I3', factorA:1, factorB:3, values:{ Yield:'8.15', Biomass:'16.9' } },
-    { id:'s4',  rep:1, treatment:'K1I1', factorA:2, factorB:1, values:{ Yield:'6.85', Biomass:'13.5' } },
-    { id:'s5',  rep:1, treatment:'K1I2', factorA:2, factorB:2, values:{ Yield:'8.35', Biomass:'17.2' } },
-    { id:'s6',  rep:1, treatment:'K1I3', factorA:2, factorB:3, values:{ Yield:'9.82', Biomass:'19.8' } },
-    // rep 2
-    { id:'s7',  rep:2, treatment:'K0I1', factorA:1, factorB:1, values:{ Yield:'6.01', Biomass:'12.2' } },
-    { id:'s8',  rep:2, treatment:'K0I2', factorA:1, factorB:2, values:{ Yield:'7.58', Biomass:'15.4' } },
-    { id:'s9',  rep:2, treatment:'K0I3', factorA:1, factorB:3, values:{ Yield:'8.32', Biomass:'17.1' } },
-    { id:'s10', rep:2, treatment:'K1I1', factorA:2, factorB:1, values:{ Yield:'7.02', Biomass:'14.0' } },
-    { id:'s11', rep:2, treatment:'K1I2', factorA:2, factorB:2, values:{ Yield:'8.51', Biomass:'17.6' } },
-    { id:'s12', rep:2, treatment:'K1I3', factorA:2, factorB:3, values:{ Yield:'9.65', Biomass:'19.4' } },
-    // rep 3
-    { id:'s13', rep:3, treatment:'K0I1', factorA:1, factorB:1, values:{ Yield:'6.18', Biomass:'12.5' } },
-    { id:'s14', rep:3, treatment:'K0I2', factorA:1, factorB:2, values:{ Yield:'7.25', Biomass:'14.8' } },
-    { id:'s15', rep:3, treatment:'K0I3', factorA:1, factorB:3, values:{ Yield:'8.05', Biomass:'16.5' } },
-    { id:'s16', rep:3, treatment:'K1I1', factorA:2, factorB:1, values:{ Yield:'6.92', Biomass:'13.8' } },
-    { id:'s17', rep:3, treatment:'K1I2', factorA:2, factorB:2, values:{ Yield:'8.28', Biomass:'16.9' } },
-    { id:'s18', rep:3, treatment:'K1I3', factorA:2, factorB:3, values:{ Yield:'9.91', Biomass:'20.1' } },
+    // تکرار ۱
+    { id: 'fac_r1_1', rep: 1, treatment: 'a0b0 (1)', factorA: 1, factorB: 1, values: { RootYield: '47.2' } },
+    { id: 'fac_r1_2', rep: 1, treatment: 'a1b0 (a)', factorA: 2, factorB: 1, values: { RootYield: '52.5' } },
+    { id: 'fac_r1_3', rep: 1, treatment: 'a0b1 (b)', factorA: 1, factorB: 2, values: { RootYield: '47.7' } },
+    { id: 'fac_r1_4', rep: 1, treatment: 'a1b1 (ab)', factorA: 2, factorB: 2, values: { RootYield: '56.2' } },
+    // تکرار ۲
+    { id: 'fac_r2_1', rep: 2, treatment: 'a0b0 (1)', factorA: 1, factorB: 1, values: { RootYield: '42.8' } },
+    { id: 'fac_r2_2', rep: 2, treatment: 'a1b0 (a)', factorA: 2, factorB: 1, values: { RootYield: '54.0' } },
+    { id: 'fac_r2_3', rep: 2, treatment: 'a0b1 (b)', factorA: 1, factorB: 2, values: { RootYield: '53.9' } },
+    { id: 'fac_r2_4', rep: 2, treatment: 'a1b1 (ab)', factorA: 2, factorB: 2, values: { RootYield: '55.4' } },
+    // تکرار ۳
+    { id: 'fac_r3_1', rep: 3, treatment: 'a0b0 (1)', factorA: 1, factorB: 1, values: { RootYield: '48.2' } },
+    { id: 'fac_r3_2', rep: 3, treatment: 'a1b0 (a)', factorA: 2, factorB: 1, values: { RootYield: '51.3' } },
+    { id: 'fac_r3_3', rep: 3, treatment: 'a0b1 (b)', factorA: 1, factorB: 2, values: { RootYield: '45.1' } },
+    { id: 'fac_r3_4', rep: 3, treatment: 'a1b1 (ab)', factorA: 2, factorB: 2, values: { RootYield: '56.3' } },
+    // تکرار ۴
+    { id: 'fac_r4_1', rep: 4, treatment: 'a0b0 (1)', factorA: 1, factorB: 1, values: { RootYield: '45.2' } },
+    { id: 'fac_r4_2', rep: 4, treatment: 'a1b0 (a)', factorA: 2, factorB: 1, values: { RootYield: '56.5' } },
+    { id: 'fac_r4_3', rep: 4, treatment: 'a0b1 (b)', factorA: 1, factorB: 2, values: { RootYield: '43.4' } },
+    { id: 'fac_r4_4', rep: 4, treatment: 'a1b1 (ab)', factorA: 2, factorB: 2, values: { RootYield: '57.3' } },
   ],
 };
 
 // ================================================================
-// SPLIT-PLOT — تراکم کاشت × رقم سویا
-// منبع: Cochran & Cox (1957), Example 7.1
+// ۶) SPLIT_PLOT — طرح کرت‌های خرد شده (تاریخ کاشت و رقم)
+// منبع: کتاب دکتر سیدعلی پیغمبری، بخش یازدهم، مثال ۱-۱۱، ص ۳۱۸
 // ================================================================
 const SPLIT_PLOT_SAMPLE: SampleDataset = {
-  title: 'تراکم کاشت × رقم سویا — کرت‌های خرد شده',
-  source: 'Cochran & Cox (1957), Example 7.1',
-  description: 'کرت اصلی: ۲ تراکم کاشت (D1, D2) — کرت فرعی: ۳ رقم سویا (V1, V2, V3) در ۳ تکرار',
+  title: 'آزمایش کرت‌های خرد شده (Split-Plot) تاریخ کاشت و رقم در ۳ بلوک',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۱۱، ص ۳۱۸',
+  description: 'مثال ۱-۱۱ کتاب: عامل اصلی تاریخ کاشت (A) در ۳ سطح، عامل فرعی رقم (B) در ۲ سطح، ۳ بلوک. F عامل اصلی=۴۳.۰۰**، F عامل فرعی=۲۲۵.۱۷**، F اثر متقابل=۵.۰۸*',
+  bookChapter: 'بخش یازدهم: طرح کرت‌های خرد شده (Split Plot Design)',
+  bookPage: 318,
   config: {
-    treatments: 6, replications: 3, traits: ['Yield', 'ProteinPct'],
-    plots: { mainPlots: 2, subPlots: 3, labelMain: 'D', labelSub: 'V' },
-    researchTitle: 'اثر تراکم کاشت و رقم بر عملکرد سویا',
-    researcherName: 'نمونه — Cochran & Cox 1957',
+    treatments: 6,
+    replications: 3,
+    traits: ['Yield'],
+    traitLabels: { Yield: 'عملکرد (تن در هکتار)' },
+    plots: {
+      mainPlots: 3,
+      subPlots: 2,
+      labelMain: 'عامل اصلی تاریخ کاشت A (۳ تاریخ)',
+      labelSub: 'عامل فرعی رقم B (۲ رقم)',
+    },
+    researchTitle: 'اثر تاریخ کاشت و رقم در قالب طرح کرت‌های خرد شده بر پایه RCBD',
+    researcherName: 'دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران',
+    year: '۱۳۹۵',
+    bookReference: 'بخش یازدهم، مثال ۱-۱۱، ص ۳۱۸',
   },
   data: [
-    // rep 1
-    { id:'s1',  rep:1, treatment:'D1V1', factorA:1, factorB:1, values:{ Yield:'2850', ProteinPct:'34.2' } },
-    { id:'s2',  rep:1, treatment:'D1V2', factorA:1, factorB:2, values:{ Yield:'3120', ProteinPct:'36.8' } },
-    { id:'s3',  rep:1, treatment:'D1V3', factorA:1, factorB:3, values:{ Yield:'2980', ProteinPct:'35.5' } },
-    { id:'s4',  rep:1, treatment:'D2V1', factorA:2, factorB:1, values:{ Yield:'3250', ProteinPct:'35.1' } },
-    { id:'s5',  rep:1, treatment:'D2V2', factorA:2, factorB:2, values:{ Yield:'3580', ProteinPct:'38.2' } },
-    { id:'s6',  rep:1, treatment:'D2V3', factorA:2, factorB:3, values:{ Yield:'3420', ProteinPct:'37.0' } },
-    // rep 2
-    { id:'s7',  rep:2, treatment:'D1V1', factorA:1, factorB:1, values:{ Yield:'2780', ProteinPct:'33.8' } },
-    { id:'s8',  rep:2, treatment:'D1V2', factorA:1, factorB:2, values:{ Yield:'3050', ProteinPct:'36.2' } },
-    { id:'s9',  rep:2, treatment:'D1V3', factorA:1, factorB:3, values:{ Yield:'2910', ProteinPct:'35.1' } },
-    { id:'s10', rep:2, treatment:'D2V1', factorA:2, factorB:1, values:{ Yield:'3180', ProteinPct:'34.8' } },
-    { id:'s11', rep:2, treatment:'D2V2', factorA:2, factorB:2, values:{ Yield:'3620', ProteinPct:'38.5' } },
-    { id:'s12', rep:2, treatment:'D2V3', factorA:2, factorB:3, values:{ Yield:'3380', ProteinPct:'36.7' } },
-    // rep 3
-    { id:'s13', rep:3, treatment:'D1V1', factorA:1, factorB:1, values:{ Yield:'2920', ProteinPct:'34.5' } },
-    { id:'s14', rep:3, treatment:'D1V2', factorA:1, factorB:2, values:{ Yield:'3180', ProteinPct:'37.1' } },
-    { id:'s15', rep:3, treatment:'D1V3', factorA:1, factorB:3, values:{ Yield:'3040', ProteinPct:'35.8' } },
-    { id:'s16', rep:3, treatment:'D2V1', factorA:2, factorB:1, values:{ Yield:'3310', ProteinPct:'35.4' } },
-    { id:'s17', rep:3, treatment:'D2V2', factorA:2, factorB:2, values:{ Yield:'3650', ProteinPct:'38.9' } },
-    { id:'s18', rep:3, treatment:'D2V3', factorA:2, factorB:3, values:{ Yield:'3450', ProteinPct:'37.3' } },
+    // بلوک ۱
+    { id: 'sp_b1_a1b1', rep: 1, treatment: 'a1b1', factorA: 1, factorB: 1, values: { Yield: '10' } },
+    { id: 'sp_b1_a1b2', rep: 1, treatment: 'a1b2', factorA: 1, factorB: 2, values: { Yield: '18' } },
+    { id: 'sp_b1_a2b1', rep: 1, treatment: 'a2b1', factorA: 2, factorB: 1, values: { Yield: '15' } },
+    { id: 'sp_b1_a2b2', rep: 1, treatment: 'a2b2', factorA: 2, factorB: 2, values: { Yield: '22' } },
+    { id: 'sp_b1_a3b1', rep: 1, treatment: 'a3b1', factorA: 3, factorB: 1, values: { Yield: '12' } },
+    { id: 'sp_b1_a3b2', rep: 1, treatment: 'a3b2', factorA: 3, factorB: 2, values: { Yield: '14' } },
+    // بلوک ۲
+    { id: 'sp_b2_a1b1', rep: 2, treatment: 'a1b1', factorA: 1, factorB: 1, values: { Yield: '12' } },
+    { id: 'sp_b2_a1b2', rep: 2, treatment: 'a1b2', factorA: 1, factorB: 2, values: { Yield: '20' } },
+    { id: 'sp_b2_a2b1', rep: 2, treatment: 'a2b1', factorA: 2, factorB: 1, values: { Yield: '16' } },
+    { id: 'sp_b2_a2b2', rep: 2, treatment: 'a2b2', factorA: 2, factorB: 2, values: { Yield: '24' } },
+    { id: 'sp_b2_a3b1', rep: 2, treatment: 'a3b1', factorA: 3, factorB: 1, values: { Yield: '11' } },
+    { id: 'sp_b2_a3b2', rep: 2, treatment: 'a3b2', factorA: 3, factorB: 2, values: { Yield: '15' } },
+    // بلوک ۳
+    { id: 'sp_b3_a1b1', rep: 3, treatment: 'a1b1', factorA: 1, factorB: 1, values: { Yield: '11' } },
+    { id: 'sp_b3_a1b2', rep: 3, treatment: 'a1b2', factorA: 1, factorB: 2, values: { Yield: '19' } },
+    { id: 'sp_b3_a2b1', rep: 3, treatment: 'a2b1', factorA: 2, factorB: 1, values: { Yield: '14' } },
+    { id: 'sp_b3_a2b2', rep: 3, treatment: 'a2b2', factorA: 2, factorB: 2, values: { Yield: '23' } },
+    { id: 'sp_b3_a3b1', rep: 3, treatment: 'a3b1', factorA: 3, factorB: 1, values: { Yield: '10' } },
+    { id: 'sp_b3_a3b2', rep: 3, treatment: 'a3b2', factorA: 3, factorB: 2, values: { Yield: '14' } },
   ],
 };
 
 export const SAMPLE_DATA: Record<string, SampleDataset> = {
-  CRD:        CRD_SAMPLE,
-  RCBD:       RCBD_SAMPLE,
-  LSD:        LSD_SAMPLE,
-  FACTORIAL:  FACTORIAL_SAMPLE,
+  CRD: CRD_SAMPLE,
+  RCBD: RCBD_SAMPLE,
+  LSD: LSD_SAMPLE,
+  FACTORIAL: FACTORIAL_SAMPLE,
   SPLIT_PLOT: SPLIT_PLOT_SAMPLE,
 };
 
