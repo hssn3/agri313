@@ -59,16 +59,20 @@ router.post('/parse-csv', (req: Request, res: Response) => {
     const headers = table[0].map(h => h.trim());
     const lower = headers.map(h => h.toLowerCase());
     const idxOf = (key: string) => lower.indexOf(key);
+    const normDigits = (s: string) => s
+      .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06f0))
+      .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660))
+      .replace(/٫/g, '.');
 
     const rows = table.slice(1).map((cols, i) => {
       const values: Record<string, string> = {};
       headers.forEach((h, k) => {
-        if (!RESERVED.has(h.toLowerCase())) values[h] = (cols[k] ?? '').trim();
+        if (!RESERVED.has(h.toLowerCase())) values[h] = normDigits((cols[k] ?? '').trim());
       });
       const num = (key: string): number | undefined => {
         const idx = idxOf(key);
         if (idx < 0) return undefined;
-        const v = parseInt((cols[idx] ?? '').trim(), 10);
+        const v = parseInt(normDigits((cols[idx] ?? '').trim()), 10);
         return isNaN(v) ? undefined : v;
       };
       return {

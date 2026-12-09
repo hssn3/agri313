@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import type { DataRow, ExperimentalConfig, AnalysisResult, OrthogonalContrast } from '../types/index.js';
 import { StatsEngine } from '../engine/statsEngine';
 import { BookRefLink } from '../contexts/BookRefContext';
@@ -67,8 +67,15 @@ export const ContrastsPanel: React.FC<Props> = ({ data, config, result }) => {
   };
 
   const [contrasts, setContrasts] = useState<DraftContrast[]>(buildDefaultContrasts);
+  const currentTrait = traits.includes(activeTrait) ? activeTrait : (traits[0] || '');
+  const treatmentsKey = treatments.join('|');
 
-  const anova = result.anovaResults[activeTrait];
+  useEffect(() => {
+    setContrasts(buildDefaultContrasts());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [treatmentsKey]);
+
+  const anova = result.anovaResults[currentTrait];
   const errRows = anova?.sources.filter(s =>
     (s.source.includes('خطا') || s.source.toLowerCase().includes('error')) &&
     !s.source.includes('نمونه‌برداری') &&
@@ -83,7 +90,7 @@ export const ContrastsPanel: React.FC<Props> = ({ data, config, result }) => {
     if (!anova || treatments.length < 2) return [];
     const res = StatsEngine.calculateContrasts(
       data,
-      activeTrait,
+      currentTrait,
       contrasts.map(c => ({ name: c.name, coeffs: c.coeffs })),
       mse,
       dfE,
@@ -95,7 +102,7 @@ export const ContrastsPanel: React.FC<Props> = ({ data, config, result }) => {
       const hasNonZero = cVals.some(v => v !== 0);
       return { ...item, sumCoeffs, isValid: Math.abs(sumCoeffs) < 1e-6 && hasNonZero };
     });
-  }, [data, activeTrait, contrasts, mse, dfE, r, anova, treatments]);
+  }, [data, currentTrait, contrasts, mse, dfE, r, anova, treatments]);
 
   // بررسی تعامد جفتی بین کنتراست‌های معتبر
   const orthogonalityPairs = useMemo(() => {

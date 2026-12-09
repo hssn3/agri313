@@ -420,9 +420,9 @@ test('توزیع χ² (جدول ۲ کتاب ص ۳۶۵–۳۶۶) و آزمون ه
 });
 
 // ================================================================
-// ۱۰) تجزیه چندمشاهدهای (Subsampling) — مثال ۳-۳ (CRD ص ۴۷) و تمرین ۱۲-۴ (RCBD ص ۱۱۰) و مربع لاتین
+// ۱۰) تجزیه چندمشاهده‌ای (Subsampling) — مثال ۳-۳ (CRD ص ۴۷) و تمرین ۱۲-۴ (RCBD ص ۱۱۰) و مربع لاتین
 // ================================================================
-test('پروژه نمونه عملی ۷ (CRD چندمشاهدهای — مثال ۳-۳ مایه پنیر ص ۴۷–۴۸ کتاب)', () => {
+test('پروژه نمونه عملی ۷ (CRD چندمشاهده‌ای — مثال ۳-۳ مایه پنیر ص ۴۷–۴۸ کتاب)', () => {
   const s = CRD_SUBSAMPLING_SAMPLE;
   const full = runLocalAnalysis({
     data: s.data,
@@ -464,10 +464,10 @@ test('پروژه نمونه عملی ۷ (CRD چندمشاهدهای — مثال
   const ph = full.postHocResults.Score;
   assert.ok(close(ph.mse, 1.50, 0.01), `PostHoc MSE=${ph.mse} باید MS_E=1.50 باشد`);
   assert.equal(ph.dfE, 3, `PostHoc dfE=${ph.dfE} باید df_E=3 باشد`);
-  assert.ok(full.softwareCode?.sasCode.includes('TEST H=trt E=rep(trt);'), 'کد SAS چندمشاهدهای CRD باید TEST با خطای واحد داشته باشد');
+  assert.ok(full.softwareCode?.sasCode.includes('TEST H=trt E=rep(trt);'), 'کد SAS چندمشاهده‌ای CRD باید TEST با خطای واحد داشته باشد');
 });
 
-test('پروژه نمونه عملی ۸ (RCBD چندمشاهدهای — تمرین ۱۲-۴ جیره بره ص ۱۱۰ کتاب + مربع لاتین چندمشاهدهای)', () => {
+test('پروژه نمونه عملی ۸ (RCBD چندمشاهده‌ای — تمرین ۱۲-۴ جیره بره ص ۱۱۰ کتاب + مربع لاتین چندمشاهده‌ای)', () => {
   // الف) تمرین ۱۲-۴ کتاب: ۴ جیره × ۳ بلوک × ۳ بره = ۳۶ مشاهده
   const s = RCBD_SUBSAMPLING_SAMPLE;
   const full = runLocalAnalysis({
@@ -478,7 +478,7 @@ test('پروژه نمونه عملی ۸ (RCBD چندمشاهدهای — تمر�
     method: 'DUNCAN',
   });
   const anova = full.anovaResults.WeightGain;
-  assert.ok(anova.subsampling, 'RCBD چندمشاهدهای باید subsampling را فعال کند');
+  assert.ok(anova.subsampling, 'RCBD چندمشاهده‌ای باید subsampling را فعال کند');
 
   const bl = rowBy(anova, 'بلوک');
   const tr = rowBy(anova, 'تیمار');
@@ -494,7 +494,7 @@ test('پروژه نمونه عملی ۸ (RCBD چندمشاهدهای — تمر�
 
   // بستار دقیق SS
   const sumParts = bl.ss + tr.ss + er.ss + es.ss;
-  assert.ok(close(sumParts, tot.ss, 1e-3), `بستار SS در RCBD چندمشاهدهای: ${sumParts} ≠ ${tot.ss}`);
+  assert.ok(close(sumParts, tot.ss, 1e-3), `بستار SS در RCBD چندمشاهده‌ای: ${sumParts} ≠ ${tot.ss}`);
   assert.equal(tr.significance, '**', 'تفاوت بین جیره‌ها باید در سطح ۱٪ معنی‌دار باشد');
 
   // مقایسه میانگین از MS_E (df=6) نه MS_ES (df=24)
@@ -512,14 +512,14 @@ test('پروژه نمونه عملی ۸ (RCBD چندمشاهدهای — تمر�
     postHocResults: full.postHocResults,
     bartlettResults: full.bartlettResults,
   });
-  assert.ok(report.includes('چندمشاهدهای') && report.includes('بارتلت'), 'گزارش نهایی باید چندمشاهدهای و بارتلت را پوشش دهد');
+  assert.ok(report.includes('چندمشاهده‌ای') && report.includes('بارتلت'), 'گزارش نهایی باید چندمشاهده‌ای و بارتلت را پوشش دهد');
   assert.ok(!/NaN|undefined|Infinity/.test(report));
 
   const tutor = buildTutorReport({ designType: DesignType.RCBD, config: s.config, result: full, method: 'DUNCAN' });
   assert.ok(tutor.plainText.includes('نمونه‌برداری') && tutor.plainText.includes('بارتلت'));
   assert.ok(!/NaN|undefined|Infinity/.test(tutor.plainText));
 
-  // ب) مربع لاتین ۳×۳ چندمشاهدهای (s=2 → ۱۸ مشاهده، df_E=2، df_ES=9)
+  // ب) مربع لاتین ۳×۳ چندمشاهده‌ای (s=2 → ۱۸ مشاهده، df_E=2، df_ES=9)
   const lsdSubData = [
     [1, 1, 'A', 1, 10], [1, 1, 'A', 2, 11], [1, 2, 'B', 1, 15], [1, 2, 'B', 2, 16], [1, 3, 'C', 1, 20], [1, 3, 'C', 2, 21],
     [2, 1, 'B', 1, 14], [2, 1, 'B', 2, 15], [2, 2, 'C', 1, 21], [2, 2, 'C', 2, 22], [2, 3, 'A', 1, 9],  [2, 3, 'A', 2, 10],
@@ -545,6 +545,96 @@ test('پروژه نمونه عملی ۸ (RCBD چندمشاهدهای — تمر�
   assert.ok(lsdAnova.subsampling);
   assert.equal(rowBy(lsdAnova, 'خطای آزمایشی').df, 2);
   assert.equal(rowBy(lsdAnova, 'نمونه‌برداری').df, 9);
-  assert.equal(lsdFull.postHocResults.Yield.dfE, 2, 'PostHoc مربع لاتین چندمشاهدهای باید df_E=2 باشد');
+  assert.equal(lsdFull.postHocResults.Yield.dfE, 2, 'PostHoc مربع لاتین چندمشاهده‌ای باید df_E=2 باشد');
   assert.ok(lsdFull.softwareCode?.sasCode.includes('DATA SQUAROBS;'));
+
+  // بررسی دقیق درجات آزادی و مدل در گزارش آموزشی چندمشاهده‌ای
+  const lsdTutor = buildTutorReport({ designType: DesignType.LSD, config: lsdSubCfg, result: lsdFull, method: 'TUKEY' });
+  assert.ok(lsdTutor.plainText.includes('خطای نمونه‌برداری: t²(s−1) = 9'), 'درجات آزادی گزارش آموزشی چندمشاهده‌ای باید دقیق باشد');
+  assert.ok(lsdTutor.plainText.includes('δ_ijkl'), 'مدل گزارش آموزشی چندمشاهده‌ای باید شامل خطای نمونه‌برداری باشد');
+});
+
+// ================================================================
+// ۱۱) تست‌های مرزی سخت‌گیرانه: ارقام فارسی/عربی، مقادیر منفی/صفر، واریانس صفر و ورودی غیرعددی
+// ================================================================
+test('تست‌های مرزی سخت‌گیرانه: ارقام فارسی و عربی (٫)، اعداد منفی/صفر، واریانس صفر و رد مقدار غیرعددی', () => {
+  // الف) تحلیل CRD با ارقام فارسی، ممیز فارسی (٫) و ارقام عربی (٠-٩)
+  const persianData = [
+    { id: 'p1', rep: 1, treatment: 'تیمار ۱', values: { Y: '۱۰٫۵' } },
+    { id: 'p2', rep: 2, treatment: 'تیمار ۱', values: { Y: '۱۱٫۰' } },
+    { id: 'p3', rep: 3, treatment: 'تیمار ۱', values: { Y: '١٠٫٥' } },
+    { id: 'p4', rep: 1, treatment: 'تیمار ۲', values: { Y: '۲۰٫۰' } },
+    { id: 'p5', rep: 2, treatment: 'تیمار ۲', values: { Y: '۲۱٫۵' } },
+    { id: 'p6', rep: 3, treatment: 'تیمار ۲', values: { Y: '١٩٫٥' } },
+  ];
+  const pCfg = { treatments: 2, replications: 3, traits: ['Y'] };
+  const pRes = runLocalAnalysis({
+    data: persianData,
+    traits: ['Y'],
+    designType: DesignType.CRD,
+    config: pCfg,
+    method: 'DUNCAN',
+  });
+  assert.ok(pRes.anovaResults.Y, 'ارقام فارسی باید بدون خطا تحلیل شوند');
+  assert.equal(rowBy(pRes.anovaResults.Y, 'تیمار').significance, '**');
+  assert.ok(close(pRes.traitStats.Y.mean, 15.5, 0.01));
+
+  // ب) داده‌های شامل صفر و اعداد منفی (مانند شاخص‌های فیزیولوژیک/پتانسیل آب برگ) — بدون NaN/Infinity
+  const negData = [
+    { id: 'n1', rep: 1, treatment: 'تنش ۰', values: { Psi: '-0.4' } },
+    { id: 'n2', rep: 2, treatment: 'تنش ۰', values: { Psi: '-0.5' } },
+    { id: 'n3', rep: 3, treatment: 'تنش ۰', values: { Psi: '-0.3' } },
+    { id: 'n4', rep: 1, treatment: 'تنش ۱', values: { Psi: '-1.8' } },
+    { id: 'n5', rep: 2, treatment: 'تنش ۱', values: { Psi: '-2.0' } },
+    { id: 'n6', rep: 3, treatment: 'تنش ۱', values: { Psi: '-1.9' } },
+  ];
+  const negRes = runLocalAnalysis({
+    data: negData,
+    traits: ['Psi'],
+    designType: DesignType.CRD,
+    config: { treatments: 2, replications: 3, traits: ['Psi'] },
+    method: 'LSD',
+  });
+  assert.ok(Number.isFinite(negRes.anovaResults.Psi.cv!), 'CV برای میانگین منفی نباید NaN باشد');
+  assert.ok(negRes.anovaResults.Psi.cv! > 0, 'CV باید مثبت باشد (Math.abs(grandMean))');
+  const negReport = generateFullReport({
+    designType: DesignType.CRD,
+    designTitle: 'طرح کاملاً تصادفی',
+    config: { treatments: 2, replications: 3, traits: ['Psi'] },
+    traitStats: negRes.traitStats,
+    anovaResults: negRes.anovaResults,
+    postHocResults: negRes.postHocResults,
+    bartlettResults: negRes.bartlettResults,
+  });
+  assert.ok(!/NaN|undefined|Infinity/.test(negReport), 'گزارش مقادیر منفی نباید NaN یا Infinity داشته باشد');
+
+  // ج) تمام مشاهدات ثابت (واریانس صفر کل) — باید بدون کرش یا NaN اجرا شود
+  const constData = [
+    { id: 'c1', rep: 1, treatment: 'A', values: { Y: '5' } },
+    { id: 'c2', rep: 2, treatment: 'A', values: { Y: '5' } },
+    { id: 'c3', rep: 1, treatment: 'B', values: { Y: '5' } },
+    { id: 'c4', rep: 2, treatment: 'B', values: { Y: '5' } },
+  ];
+  const constRes = runLocalAnalysis({
+    data: constData,
+    traits: ['Y'],
+    designType: DesignType.CRD,
+    config: { treatments: 2, replications: 2, traits: ['Y'] },
+    method: 'TUKEY',
+  });
+  assert.equal(constRes.bartlettResults?.Y.isHomogeneous, true);
+  assert.equal(rowBy(constRes.anovaResults.Y, 'تیمار').fCalc, 0);
+
+  // د) رد کردن ورودی غیرعددی خراب (مانند "12abc")
+  const badMsgs = StatsEngine.validate(
+    [
+      { id: 'b1', rep: 1, treatment: 'A', values: { Y: '12abc' } },
+      { id: 'b2', rep: 2, treatment: 'A', values: { Y: '10' } },
+      { id: 'b3', rep: 1, treatment: 'B', values: { Y: '14' } },
+      { id: 'b4', rep: 2, treatment: 'B', values: { Y: '15' } },
+    ],
+    DesignType.CRD,
+    { treatments: 2, replications: 2, traits: ['Y'] }
+  );
+  assert.ok(badMsgs.length > 0, 'رشته غیرعددی 12abc باید توسط validate رد شود');
 });

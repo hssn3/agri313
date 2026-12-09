@@ -139,19 +139,19 @@ export const UserGuideModal: React.FC<Props> = ({
                   در مرحله تنظیمات طرح می‌توانید روی دکمه <strong>«📥 دانلود نمونه اکسل»</strong> کلیک کنید تا فایل الگوی همان طرح را دریافت نمایید. برای بارگذاری مستقیم در جدول، فایل را در اکسل با فرمت <code className="font-mono bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded">CSV UTF-8</code> ذخیره کنید:
                 </p>
                 <ul className="list-disc list-inside space-y-1.5 text-slate-600 dark:text-slate-300 pt-1">
-                  <li><strong>طرح کاملاً تصادفی (CRD) و بلوک‌های کامل تصادفی (RCBD):</strong> ستون‌های <code className="font-mono">rep</code> (شماره تکرار/بلوک)، <code className="font-mono">treatment</code> (نام تیمار) و ستون‌های صفات (مثل <code className="font-mono">Yield</code>).</li>
-                  <li><strong>طرح مربع لاتین (LSD):</strong> ستون‌های <code className="font-mono">row</code> (ردیف)، <code className="font-mono">col</code> (ستون)، <code className="font-mono">treatment</code> و ستون‌های صفات.</li>
+                  <li><strong>طرح کاملاً تصادفی (CRD) و بلوک‌های کامل تصادفی (RCBD):</strong> ستون‌های <code className="font-mono">rep</code> (شماره تکرار/بلوک)، <code className="font-mono">treatment</code> (نام تیمار)، ستون اختیاری <code className="font-mono">sample</code> (در طرح‌های چندمشاهده‌ای) و ستون‌های صفات (مثل <code className="font-mono">Yield</code>).</li>
+                  <li><strong>طرح مربع لاتین (LSD):</strong> ستون‌های <code className="font-mono">row</code> (ردیف)، <code className="font-mono">col</code> (ستون)، <code className="font-mono">treatment</code>، ستون اختیاری <code className="font-mono">sample</code> و ستون‌های صفات.</li>
                   <li><strong>طرح فاکتوریل و کرت‌های خردشده (Split-Plot):</strong> ستون‌های <code className="font-mono">rep</code>، <code className="font-mono">factorA</code>، <code className="font-mono">factorB</code>، <code className="font-mono">treatment</code> و ستون‌های صفات.</li>
                 </ul>
               </div>
 
               <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5 text-amber-900 dark:text-amber-200">
-                <h4 className="font-black text-sm">مدیریت داده گمشده و تبدیل داده‌ها</h4>
+                <h4 className="font-black text-sm">مدیریت داده گمشده، پیش‌فرض‌ها و تبدیل داده‌ها</h4>
                 <p>
-                  • در طرح <strong>RCBD</strong> اگر یک مشاهده از دست رفته باشد، سلول مربوطه را خالی بگذارید؛ سامانه به‌صورت خودکار مقدار آن را با <strong>فرمول یتس</strong> برآورد کرده و ۱ درجه آزادی از خطا و کل کسر می‌کند.
+                  • در طرح‌های <strong>RCBD، مربع لاتین (LSD) و کرت‌های خردشده (Split-Plot)</strong> اگر یک مشاهده از دست رفته باشد، سلول مربوطه را خالی بگذارید؛ سامانه به‌صورت خودکار مقدار آن را با <strong>فرمول یتس / اندرسون</strong> برآورد کرده و ۱ درجه آزادی از خطا و کل کسر می‌کند.
                 </p>
                 <p>
-                  • اگر آزمون نرمالیته <strong>Shapiro-Wilk</strong> عدم نرمالی داده‌ها را نشان داد، در تب «آمار توصیفی» می‌توانید با یک کلیک تبدیل‌های لگاریتمی، رادیکالی، زاویه‌ای (آرک‌سینوس) یا معکوس را اعمال کنید.
+                  • اگر آزمون نرمالیته <strong>Shapiro-Wilk</strong> یا آزمون همگنی واریانس <strong>بارتلت (Bartlett)</strong> نقض پیش‌فرض‌های ANOVA را نشان داد، در تب «آمار توصیفی» می‌توانید با یک کلیک تبدیل‌های لگاریتمی، رادیکالی، زاویه‌ای (آرک‌سینوس) یا معکوس را اعمال کنید.
                 </p>
               </div>
             </div>
@@ -210,12 +210,12 @@ export const UserGuideModal: React.FC<Props> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
-                    title: '📋 آمار توصیفی و نرمالیته',
-                    desc: 'محاسبه میانگین، انحراف معیار، واریانس، چولگی، کشیدگی و آزمون نرمالیته Shapiro-Wilk به همراه ابزار تبدیل داده.',
+                    title: '📋 آمار توصیفی، نرمالیته و بارتلت',
+                    desc: 'محاسبه میانگین، انحراف معیار، واریانس، چولگی، کشیدگی، آزمون نرمالیته Shapiro-Wilk و آزمون همگنی واریانس بارتلت (χ²) به همراه ابزار تبدیل داده.',
                   },
                   {
                     title: '📊 جدول ANOVA و گام‌های محاسبه دستی',
-                    desc: 'ارائه جدول استاندارد تجزیه واریانس با امید ریاضی (EMS)، مقادیر بحرانی ۵٪ و ۱٪، کارآیی نسبی (RE%) و فرمول‌های جای‌گذاری‌شده برای ارائه کلاسی و دفاع.',
+                    desc: 'ارائه جدول استاندارد تجزیه واریانس (از جمله چندمشاهده‌ای) با امید ریاضی (EMS)، مقادیر بحرانی ۵٪ و ۱٪، کارآیی نسبی (RE%) و فرمول‌های جای‌گذاری‌شده برای ارائه کلاسی و دفاع.',
                   },
                   {
                     title: '🏆 مقایسه میانگین با حروف گروه‌بندی',
@@ -226,12 +226,12 @@ export const UserGuideModal: React.FC<Props> = ({
                     desc: 'تولید اسکریپت کامل و قابل اجرا همراه با شبیه‌سازی خروجی سیستم SAS (PROC GLM) برای پیوست پایان‌نامه.',
                   },
                   {
-                    title: '📈 نمودارها و همبستگی صفات',
-                    desc: 'رسم نمودار میله‌ای مقایسه میانگین‌ها با حروف گروه‌بندی، ماتریس همبستگی پیرسون و معادله رگرسیون خطی در آزمایش‌های چندصفتی.',
+                    title: '📈 نمودارها، برش اثر متقابل و منحنی پاسخ',
+                    desc: 'رسم نمودار میله‌ای مقایسه میانگین‌ها با حروف گروه‌بندی، برش اثرات ساده، ماتریس همبستگی پیرسون، رگرسیون خطی و منحنی پاسخ درجه دوم با نقطه بهینه.',
                   },
                   {
-                    title: '📄 گزارش نهایی و خروجی Excel',
-                    desc: 'تولید متن تفسیر علمی آماده برای فصل نتایج و بحث پایان‌نامه همراه با خروجی اکسل ۴ شیتی و نسخه چاپی PDF.',
+                    title: '📄 گزارش نهایی و خروجی Excel چندبرگی',
+                    desc: 'تولید متن تفسیر علمی آماده برای فصل نتایج و بحث پایان‌نامه همراه با خروجی اکسل کامل (تا ۵ شیت) و نسخه چاپی PDF.',
                   },
                 ].map(card => (
                   <div

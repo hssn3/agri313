@@ -86,8 +86,8 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
                   </span>
                 )}
                 {res.subsampling && (
-                  <span className="px-2.5 py-1 bg-indigo-50 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200 rounded-lg border border-indigo-200 font-mono font-bold" title="طرح چندمشاهدهای (نمونه‌برداری درون واحد آزمایشی)">
-                    چندمشاهدهای (s={res.subsampling.samplesPerUnit})
+                  <span className="px-2.5 py-1 bg-indigo-50 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200 rounded-lg border border-indigo-200 font-mono font-bold" title="طرح چندمشاهده‌ای (نمونه‌برداری درون واحد آزمایشی)">
+                    چندمشاهده‌ای (s={res.subsampling.samplesPerUnit})
                   </span>
                 )}
               </div>
@@ -213,14 +213,14 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
               </table>
             </div>
 
-            {/* جدول خلاصه تجزیه چندمشاهدهای (Subsampling — بخش ۳-۹ و ۴-۷ کتاب) */}
+            {/* جدول خلاصه تجزیه چندمشاهده‌ای (Subsampling — بخش ۳-۹ و ۴-۷ کتاب) */}
             {res.subsampling && (
               <div className="p-4 bg-indigo-50/40 dark:bg-indigo-950/20 border-t border-indigo-200/70 dark:border-indigo-900/50 space-y-2 text-xs">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h4 className="font-black text-indigo-900 dark:text-indigo-200">
-                    🔬 خلاصه تجزیه چندمشاهدهای (نمونه‌برداری درون واحد آزمایشی — Subsampling)
+                    🔬 خلاصه تجزیه چندمشاهده‌ای (نمونه‌برداری درون واحد آزمایشی — Subsampling)
                   </h4>
-                  <BookRefLink label="بخش ۳-۹ و ۴-۸: تجزیه داده‌های چندمشاهدهای" page={47} />
+                  <BookRefLink label="بخش ۳-۹ و ۴-۸: تجزیه داده‌های چندمشاهده‌ای" page={47} />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 font-mono">
                   <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">

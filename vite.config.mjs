@@ -38,8 +38,8 @@ function inProcessTsPlugin() {
   };
 }
 
-export default defineConfig(({ command }) => ({
-  base: process.env.VITE_BASE_PATH || (command === 'serve' ? '/' : '/agri/'),
+export default defineConfig(() => ({
+  base: process.env.VITE_BASE_PATH || '/',
   esbuild: false,
   plugins: [inProcessTsPlugin(), react()],
   css: {

@@ -48,8 +48,8 @@ const body = existing.startsWith('# CHANGELOG') ? existing.slice(existing.indexO
 writeFileSync(changelogPath, header + '\n' + entry + body, 'utf8');
 console.log(`📝 CHANGELOG.md آپدیت شد — v${newVersion}`);
 
-// ── inject version در index.html و build ─────────────────
-const htmlPath = resolve(ROOT, 'index.html');
+// ── inject version در index.src.html ───────────────────────
+const htmlPath = resolve(ROOT, 'index.src.html');
 let html = readFileSync(htmlPath, 'utf8');
 html = html.replace(
   /<script>window\.__APP_VERSION__.*?<\/script>/,
@@ -60,4 +60,4 @@ html = html.replace(
   `<script>window.__APP_VERSION__="${newVersion}";</script>\n  <script type="module" src="/src/main.tsx"></script>`
 );
 writeFileSync(htmlPath, html, 'utf8');
-console.log(`🔖 __APP_VERSION__ = "${newVersion}" در index.html تنظیم شد`);
+console.log(`🔖 __APP_VERSION__ = "${newVersion}" در index.src.html تنظیم شد`);

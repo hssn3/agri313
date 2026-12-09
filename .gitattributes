@@ -1,0 +1,11 @@
+# Exclude internal docs, host config, reference book assets, and CI from GitHub Download ZIP / git archive
+AGENTS.md export-ignore
+docs/ export-ignore
+docs/** export-ignore
+کتاب?منبع export-ignore
+کتاب?منبع/** export-ignore
+.htaccess export-ignore
+.github/ export-ignore
+.github/** export-ignore
+vite.config.mjs export-ignore
+.gitattributes export-ignore

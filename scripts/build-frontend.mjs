@@ -2,13 +2,13 @@
 /**
  * scripts/build-frontend.mjs
  * بیلد کامل فرانت‌اند React + TypeScript + TailwindCSS کاملاً همزمان (Synchronous) و تک‌نخی
- * بدون هیچ‌گونه فراخوانی ناهمزمان libuv یا باینری چندنخی native — سازگار ۱۰۰٪ با سقف NPROC هاست CloudLinux
+ * بدون نیاز به باینری چندنخی native — سازگار با Node 20+/22+ و هاست‌های اشتراکی CloudLinux
  */
-const fs = process.getBuiltinModule('fs');
-const path = process.getBuiltinModule('path');
-const crypto = process.getBuiltinModule('crypto');
-const { createRequire } = process.getBuiltinModule('module');
-const { fileURLToPath } = process.getBuiltinModule('url');
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +18,28 @@ const DIST = path.join(ROOT, 'dist');
 const ASSETS = path.join(DIST, 'assets');
 const req = createRequire(import.meta.url);
 
+// بارگذاری .env محلی (در صورت وجود) بدون بازنویسی متغیرهای محیطی صریح
+function loadLocalEnv() {
+  const envFile = path.join(ROOT, '.env');
+  if (!fs.existsSync(envFile)) return;
+  const lines = fs.readFileSync(envFile, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (/^[A-Z0-9_]+$/i.test(key) && (process.env[key] === undefined || process.env[key] === '')) {
+      process.env[key] = val;
+    }
+  }
+}
+loadLocalEnv();
+
 process.env.NODE_ENV = 'production';
 
 const ts = req('typescript');
@@ -25,7 +47,7 @@ const postcss = req('postcss');
 const tailwindcss = req('tailwindcss');
 const autoprefixer = req('autoprefixer');
 
-const rawBase = (process.env.VITE_BASE_PATH || process.env.BASE_PATH || '/agri/').trim();
+const rawBase = (process.env.VITE_BASE_PATH || process.env.BASE_PATH || '/').trim();
 const BASE_URL = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
 function shortHash(buf) {
@@ -325,8 +347,8 @@ ${factories.join(',\n')}
 
 export async function buildFrontend(opts = {}) {
   const t0 = Date.now();
-  const rawBase = String(opts.baseUrl || process.env.VITE_BASE_PATH || process.env.BASE_PATH || '/agri/').trim();
-  const effectiveBaseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const rawBaseOpt = String(opts.baseUrl || process.env.VITE_BASE_PATH || process.env.BASE_PATH || '/').trim();
+  const effectiveBaseUrl = rawBaseOpt.endsWith('/') ? rawBaseOpt : `${rawBaseOpt}/`;
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(ASSETS, { recursive: true });
 

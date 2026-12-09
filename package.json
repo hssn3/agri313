@@ -13,7 +13,6 @@
     "server:dev": "tsx watch server/index.ts",
     "start": "node dist-server/index.js",
     "dev:all": "concurrently \"npm run dev\" \"npm run server:dev\"",
-    "deploy:sync": "bash scripts/deploy-sync.sh",
     "test": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/engine.test.ts tests/peighambari_book.test.ts tests/science.test.ts tests/tutor.test.ts tests/comprehensive.test.ts",
     "test:api": "node --v8-pool-size=1 --test tests/api.test.mjs",
     "test:e2e": "node tests/e2e.mjs",

@@ -79,11 +79,11 @@ export function interpretAnova(anova: AnovaResult, designType: DesignType): stri
     );
   });
 
-  // خطای آزمایش (در کرت‌های خردشده هر دو خطای الف و ب و در چندمشاهدهای خطای آزمایشی + نمونه‌برداری گزارش می‌شود)
+  // خطای آزمایش (در کرت‌های خردشده هر دو خطای الف و ب و در چندمشاهده‌ای خطای آزمایشی + نمونه‌برداری گزارش می‌شود)
   const errRows = anova.sources.filter(s => s.source.includes('خطا') || s.source.toLowerCase().includes('error'));
   if (anova.subsampling) {
     parts.push(
-      `این آزمایش به صورت چندمشاهدهای (با ${anova.subsampling.samplesPerUnit} نمونه فرعی در هر واحد آزمایشی) تجزیه شد؛ ` +
+      `این آزمایش به صورت چندمشاهده‌ای (با ${anova.subsampling.samplesPerUnit} نمونه فرعی در هر واحد آزمایشی) تجزیه شد؛ ` +
       `میانگین مربعات خطای آزمایشی برابر ${anova.subsampling.msExperimentalError.toFixed(4)} و میانگین مربعات خطای نمونه‌برداری برابر ` +
       `${anova.subsampling.msSamplingError.toFixed(4)} بود (F_E = ${anova.subsampling.fExperimentalError.toFixed(3)}، S_X̄ = ${anova.subsampling.seMean.toFixed(4)}، S_d̄ = ${anova.subsampling.seDiff.toFixed(4)}).`
     );

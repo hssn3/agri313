@@ -27,7 +27,7 @@ if (process.env.NODE_ENV === undefined) {
   process.env.NODE_ENV = 'production';
 }
 if (process.env.BASE_PATH === undefined) {
-  process.env.BASE_PATH = process.env.PASSENGER_BASE_URI || '/agri';
+  process.env.BASE_PATH = process.env.PASSENGER_BASE_URI || '';
 }
 
 import('./dist-server/index.js').catch((err) => {

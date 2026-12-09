@@ -12,14 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
-      - name: Typecheck + build frontend
-        run: npm run build
-      - name: Build server
-        run: npm run server:build
-      - name: Engine tests
-        run: npm test
-      - name: API tests
-        run: npm run test:api
+      - name: Typecheck + build frontend & backend
+        run: npm run build:all
+      - name: Full statistical & API tests
+        run: npm run test:all

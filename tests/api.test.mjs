@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import ExcelJS from 'exceljs';
 
 const TEST_DATA_DIR = path.resolve('tmp/test-api-data');
 fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true });
@@ -90,6 +91,20 @@ test('parse-csv با فیلد داخل گیومه و ویرگول', async () => 
   assert.equal(j.data.rows[0].values.Yield, '12,5');
 });
 
+test('parse-csv با ارقام فارسی، ممیز فارسی (٫)، ستون sample و خطوط خالی انتهایی', async () => {
+  const r = await post('/api/analysis/parse-csv', {
+    csv: '\uFEFFrep,treatment,sample,Yield\r\n۱,تیمار الف,۱,۱۲٫۵\r\n۱,تیمار الف,۲,۱۳٫۲\r\n\r\n',
+  });
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.data.rows.length, 2);
+  assert.equal(j.data.rows[0].rep, 1);
+  assert.equal(j.data.rows[0].sample, 1);
+  assert.equal(j.data.rows[0].values.Yield, '12.5');
+  assert.equal(j.data.rows[1].sample, 2);
+  assert.equal(j.data.rows[1].values.Yield, '13.2');
+});
+
 test('parse-csv خالی: 400', async () => {
   const r = await post('/api/analysis/parse-csv', { csv: '' });
   assert.equal(r.status, 400);
@@ -119,6 +134,9 @@ test('خروجی اکسل جامع از نتیجهٔ تحلیل (شامل ANOVA�
       traitStats: {
         Yield: { traitName: 'Yield', n: 18, mean: 15.56, variance: 20.14, stdDev: 4.49, cv: 28.8, skewness: 0, kurtosis: -1, min: 10, max: 24, swW: 0.94, swPValue: 0.35, isNormal: true },
       },
+      bartlettResults: {
+        Yield: { traitName: 'Yield', chiSquare: 1.42, df: 5, chiTab05: 11.07, chiTab01: 15.09, pValue: 0.922, correctionFactor: 1.05, pooledVariance: 0.52, isHomogeneous: true, significance: 'ns', basis: 'block-adjusted', groups: [], note: 'همگن' },
+      },
       anovaResults: {
         Yield: {
           traitName: 'Yield', cf: 4355.56, grandMean: 15.56, cv: 4.01, cvA: 5.46, cvB: 4.01,
@@ -146,6 +164,32 @@ test('خروجی اکسل جامع از نتیجهٔ تحلیل (شامل ANOVA�
   assert.equal(r.status, 200);
   assert.equal(buf.slice(0, 2).toString('hex'), '504b');
   assert.ok(buf.length > 5000, `حجم فایل اکسل جامع باید بیش از 5KB باشد: ${buf.length}`);
+
+  // بازخوانی واقعی فایل Excel تولیدشده با ExcelJS و بررسی کامل ۵ شیت و نبود NaN/undefined
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  const names = wb.worksheets.map(ws => ws.name);
+  assert.deepEqual(names, [
+    'آمار توصیفی',
+    'تجزیه واریانس (ANOVA)',
+    'مقایسه میانگین',
+    'اثرات ساده و خطاهای استاندارد',
+    'همبستگی و رگرسیون',
+  ]);
+  let hasBartlett = false;
+  let hasAnovaSig = false;
+  wb.worksheets.forEach(ws => {
+    ws.eachRow(row => {
+      row.eachCell(cell => {
+        const txt = String(cell.value ?? '');
+        assert.ok(!/\b(NaN|undefined|Infinity)\b/.test(txt), `مقدار خراب در شیت ${ws.name}: ${txt}`);
+        if (txt.includes('آزمون بارتلت')) hasBartlett = true;
+        if (txt === 'عامل اصلی A') hasAnovaSig = true;
+      });
+    });
+  });
+  assert.ok(hasBartlett, 'شیت اول اکسل باید بخش آزمون بارتلت را داشته باشد');
+  assert.ok(hasAnovaSig, 'شیت ANOVA باید منابع تغییرات واقعی را داشته باشد');
 });
 
 test('مدیریت کاربران (حالت دسترسی آزاد): حذف بدون شناسه 400 JSON و دریافت آمار 200', async () => {
@@ -230,4 +274,28 @@ test('چرخه کامل سیستم دسترسی آزاد و حالت تجاری 
   assert.equal(stJson.data.totalUsers, 1);
   assert.equal(stJson.data.totalTokensUsed, 1);
   assert.equal(stJson.data.systemVersion, '2.0.0');
+});
+
+test('قفل پنل مدیریت با REQUIRE_ADMIN_AUTH=true و ADMIN_TOKEN (401 بدون رمز، 200 با رمز صحیح)', async () => {
+  const prev = process.env.REQUIRE_ADMIN_AUTH;
+  process.env.REQUIRE_ADMIN_AUTH = 'true';
+  try {
+    const rNoAuth = await fetch(`${BASE}/api/admin/stats`);
+    assert.equal(rNoAuth.status, 401);
+
+    const rWrong = await fetch(`${BASE}/api/admin/stats`, {
+      headers: { Authorization: 'Bearer WrongToken' },
+    });
+    assert.equal(rWrong.status, 401);
+
+    const rOk = await fetch(`${BASE}/api/admin/stats`, {
+      headers: { Authorization: `Bearer ${process.env.ADMIN_TOKEN}` },
+    });
+    assert.equal(rOk.status, 200);
+    const j = await rOk.json();
+    assert.equal(j.success, true);
+  } finally {
+    if (prev === undefined) delete process.env.REQUIRE_ADMIN_AUTH;
+    else process.env.REQUIRE_ADMIN_AUTH = prev;
+  }
 });

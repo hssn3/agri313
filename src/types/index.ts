@@ -28,7 +28,7 @@ export interface DesignInfo {
 export interface ExperimentalConfig {
   treatments: number;
   replications: number;
-  samplesPerUnit?: number;     // تعداد نمونه فرعی در هر واحد آزمایشی (s >= 2 برای تجزیه چندمشاهدهای)
+  samplesPerUnit?: number;     // تعداد نمونه فرعی در هر واحد آزمایشی (s >= 2 برای تجزیه چندمشاهده‌ای)
   traits: string[];
   traitLabels?: Record<string, string>; // نام فارسی صفات
   factors?: { factorA: number; factorB: number; labelA?: string; labelB?: string; baseDesign?: 'RCBD' | 'CRD' };
@@ -45,7 +45,7 @@ export interface DataRow {
   rep: number;
   treatment: string;
   values: Record<string, string>;
-  sample?: number;             // شماره نمونه فرعی (k = 1..s) در طرح‌های چندمشاهدهای
+  sample?: number;             // شماره نمونه فرعی (k = 1..s) در طرح‌های چندمشاهده‌ای
   subPlot?: number;
   mainPlot?: number;
   factorA?: number;
@@ -116,7 +116,7 @@ export interface SplitPlotSE {
   dfLabel: string;
 }
 
-/** اطلاعات تکمیلی تجزیه چندمشاهدهای / نمونه‌برداری درون واحد آزمایشی (بخش ۳-۹ و ۴-۷ کتاب) */
+/** اطلاعات تکمیلی تجزیه چندمشاهده‌ای / نمونه‌برداری درون واحد آزمایشی (بخش ۳-۹ و ۴-۷ کتاب) */
 export interface SubsamplingInfo {
   samplesPerUnit: number;       // تعداد نمونه فرعی در هر واحد آزمایشی (s)
   experimentalUnits: number;    // تعداد کل واحدهای آزمایشی (rt یا Σr_i)
@@ -169,7 +169,7 @@ export interface AnovaResult {
   relativeEfficiencyCrd?: number;  // سودمندی نسبی مربع لاتین نسبت به CRD
   splitPlotSE?: SplitPlotSE[];     // چهار خطای استاندارد مقایسه میانگین در کرت‌های خردشده
   splitPlotErrorNote?: string;     // هشدار علمی در صورت بزرگ‌تر بودن MS_Eb از MS_Ea (بخش ۱۱-۵، ص ۳۱۷)
-  subsampling?: SubsamplingInfo;   // خلاصه تجزیه چندمشاهدهای (در صورت s > 1)
+  subsampling?: SubsamplingInfo;   // خلاصه تجزیه چندمشاهده‌ای (در صورت s > 1)
   missingPlot?: MissingPlotEstimation;
   bookCitation?: string;
   bookPage?: number;

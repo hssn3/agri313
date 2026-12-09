@@ -117,9 +117,33 @@ export async function redeemTokenCode(code: string): Promise<StudentUser> {
 }
 
 export async function consumeActionToken(
-  _action: 'analysis' | 'excel'
+  action: 'analysis' | 'excel'
 ): Promise<{ allowed: boolean; consumed: number; user: StudentUser | null; error?: string; status?: number }> {
-  return { allowed: true, consumed: 0, user: null };
+  try {
+    const res = await fetch(`${API_BASE}/auth/consume`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ action }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      return {
+        allowed: false,
+        consumed: 0,
+        user: json?.data?.user ?? null,
+        error: json?.error || 'دسترسی مجاز نیست.',
+        status: res.status,
+      };
+    }
+    return {
+      allowed: true,
+      consumed: json?.data?.consumed ?? 0,
+      user: json?.data?.user ?? null,
+    };
+  } catch {
+    // در صورت عدم دسترسی به سرور (حالت آفلاین مرورگر)، اجرای محلی مسدود نشود
+    return { allowed: true, consumed: 0, user: null };
+  }
 }
 
 export function logoutUser(): void {

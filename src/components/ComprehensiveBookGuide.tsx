@@ -165,7 +165,7 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
                     <BookRefLink label="ص ۱۹۹" page={199} />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    <strong>شرایط استفاده:</strong> بررسی همزمان دو یا چند عامل (مانند کود نیتروژن × تاریخ کاشت) و مطالعه اثر متقابل (Interaction) میان آن‌ها.
+                    <strong>شرایط استفاده:</strong> بررسی هم‌زمان دو یا چند عامل (مانند کود نیتروژن × تاریخ کاشت) و مطالعه اثر متقابل (Interaction) میان آن‌ها در قالب طرح پایه RCBD یا CRD.
                   </p>
                 </div>
 
@@ -178,7 +178,7 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
                     <BookRefLink label="ص ۳۱۳" page={313} />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    <strong>شرایط استفاده:</strong> هنگامی که یکی از فاکتورها به کرت‌های بزرگتری نیاز دارد (مانند سیستم‌های آبیاری، شخم، سم‌پاشی هوایی یا ماشین‌آلات) و فاکتور دیگر (مانند ارقام یا کود) می‌تواند در کرت‌های کوچکتر پیاده شود.
+                    <strong>شرایط استفاده:</strong> هنگامی که یکی از فاکتورها به کرت‌های بزرگ‌تری نیاز دارد (مانند سیستم‌های آبیاری، شخم، سم‌پاشی هوایی یا ماشین‌آلات) و فاکتور دیگر (مانند ارقام یا کود) می‌تواند در کرت‌های کوچک‌تر پیاده شود.
                   </p>
                   <p className="text-xs text-slate-500">
                     <strong>ویژگی متمایز:</strong> دو خطای آزمایشی مجزا (خطای الف برای کرت اصلی و خطای ب برای کرت فرعی و اثر متقابل) با دقت بالاتر در کرت‌های فرعی.
@@ -199,7 +199,7 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
                   { part: 'بخش اول', startPage: 1, pages: '۱ - ۱۸', title: 'مفاهیم پایه علم آمار', desc: 'تعاریف جامعه، نمونه، آماره، متغیر تصادفی، هیستوگرام، امید ریاضی، واریانس و انحراف معیار' },
                   { part: 'بخش دوم', startPage: 19, pages: '۱۹ - ۲۶', title: 'مبانی آزمایش‌های کشاورزی', desc: 'تیمار، تکرار، واحد آزمایشی (کرت)، صحت و دقت (Accuracy vs Precision)، منابع خطای آزمایشی' },
                   { part: 'بخش سوم', startPage: 27, pages: '۲۷ - ۸۶', title: 'طرح کاملاً تصادفی (CRD)', desc: 'مدل آماری، ANOVA متعادل و نامتعادل، روش‌های مقایسه میانگین، نمونه‌برداری در کرت و کدهای SAS' },
-                  { part: 'بخش چهارم', startPage: 87, pages: '۸۷ - ۱۲۴', title: 'طرح بلوک‌های کامل تصادفی (RCBD)', desc: 'بلوک‌بندی، برآورد داده گمشده یتس، کارآیی نسبی RE% نسبت به CRD، داده‌های چند مشاهده‌ای' },
+                  { part: 'بخش چهارم', startPage: 87, pages: '۸۷ - ۱۲۴', title: 'طرح بلوک‌های کامل تصادفی (RCBD)', desc: 'بلوک‌بندی، برآورد داده گمشده یتس، کارآیی نسبی RE% نسبت به CRD، داده‌های چندمشاهده‌ای' },
                   { part: 'بخش پنجم', startPage: 125, pages: '۱۲۵ - ۱۶۴', title: 'طرح مربع لاتین (LSD)', desc: 'قرعه‌کشی دوطرفه، مدل آماری، برآورد داده گمشده در مربع لاتین، سودمندی نسبی و تکرار مربعات' },
                   { part: 'بخش ششم', startPage: 165, pages: '۱۶۵ - ۱۷۰', title: 'تبدیل داده‌ها (Data Transformations)', desc: 'تبدیل رادیکالی، لگاریتمی، زاویه‌ای (آرک‌سینوس) و معکوس جهت همگن‌سازی واریانس‌ها' },
                   { part: 'بخش هفتم', startPage: 171, pages: '۱۷۱ - ۱۹۸', title: 'مقایسه‌های ارتوگونال و روندی', desc: 'کنتراست‌های مستقل خطی، تفکیک مجموع مربعات تیمار به ۱ درجه آزادی و چندجمله‌ای‌های متعامد' },
@@ -296,7 +296,7 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
               <div className="space-y-3">
                 <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-blue-700 dark:text-blue-300">۱. آزمون چند دامنه‌ای دانکن (Duncan&apos;s MRT)</h4>
+                    <h4 className="font-bold text-blue-700 dark:text-blue-300">۱. آزمون چنددامنه‌ای دانکن (Duncan&apos;s MRT)</h4>
                     <BookRefLink label="ص ۳۷" page={37} />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -326,7 +326,17 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
 
                 <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-rose-700 dark:text-rose-300">۴. آزمون دانت (Dunnett&apos;s Test)</h4>
+                    <h4 className="font-bold text-indigo-700 dark:text-indigo-300">۴. آزمون استیودنت-نیومن-کولز (SNK)</h4>
+                    <BookRefLink label="ص ۴۱" page={41} />
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    آزمونی مرحله‌ای و دامنه‌ای با دقت مابین دانکن و توکی؛ از مقادیر بحرانی توزیع q در سطح ثابت ۵٪ متناسب با فاصله رتبه‌ای تیمارها استفاده می‌کند.
+                  </p>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-rose-700 dark:text-rose-300">۵. آزمون دانت (Dunnett&apos;s Test)</h4>
                     <BookRefLink label="ص ۴۲" page={42} />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -375,12 +385,15 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
                   </div>
                   <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
                     <strong className="text-purple-600 dark:text-purple-400">تبدیل زاویه‌ای (Arcsin √p):</strong>
-                    <p className="text-slate-500 mt-1">برای درصدها و نسبت‌ها با توزیع دو جمله‌ای (درصد جوانه‌زنی، درصد سن‌زدگی).</p>
+                    <p className="text-slate-500 mt-1">برای درصدها و نسبت‌ها با توزیع دوجمله‌ای (درصد جوانه‌زنی، درصد سن‌زدگی).</p>
                   </div>
                   <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
                     <strong className="text-amber-600 dark:text-amber-400">تبدیل معکوس (1/Y):</strong>
                     <p className="text-slate-500 mt-1">وقتی واریانس متناسب با توان چهارم میانگین است یا برای زمان وقوع پدیده (روز تا گلدهی).</p>
                   </div>
+                </div>
+                <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 mt-2">
+                  <strong>⚖️ آزمون همگنی واریانس بارتلت (Bartlett&apos;s χ² Test):</strong> پیش از تفسیر قطعی ANOVA، یکنواختی واریانس تیمارها با آماره کای‌دو (χ²) در تب «آمار توصیفی» به‌صورت خودکار بررسی می‌شود تا در صورت ناهمگنی، تبدیل مناسب انتخاب گردد.
                 </div>
               </div>
             </div>

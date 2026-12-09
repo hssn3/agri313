@@ -115,7 +115,7 @@ router.post('/excel', async (req: Request, res: Response) => {
       if (a.cv != null) metaParts.push(`CV=${round2(a.cv)}%`);
       if (a.cvA != null && a.cvB != null) metaParts.push(`CV(a)=${round2(a.cvA)}% | CV(b)=${round2(a.cvB)}%`);
       if (a.relativeEfficiency != null) metaParts.push(`RE=${round2(a.relativeEfficiency)}%`);
-      if (a.subsampling) metaParts.push(`چندمشاهدهای s=${a.subsampling.samplesPerUnit} | SS_EU=${round4(a.subsampling.ssEU)} | S_X̄=${round4(a.subsampling.seMean)} | S_d̄=${round4(a.subsampling.seDiff)}`);
+      if (a.subsampling) metaParts.push(`چندمشاهده‌ای s=${a.subsampling.samplesPerUnit} | SS_EU=${round4(a.subsampling.ssEU)} | S_X̄=${round4(a.subsampling.seMean)} | S_d̄=${round4(a.subsampling.seDiff)}`);
       if (a.missingPlot) metaParts.push(`برآورد داده گمشده=${a.missingPlot.estimatedValue}`);
       if (metaParts.length) {
         ws2.addRow({ trait: a.traitName, source: metaParts.join('  |  ') });
@@ -311,10 +311,11 @@ router.get('/sample/:designType', async (req: Request, res: Response) => {
     wsGuide.addRow(['صفات', 'هر ستون یک صفت — نام ستون = نام صفت']);
     wsGuide.addRow(['']);
     wsGuide.addRow(['نکات مهم:']);
-    wsGuide.addRow(['- اعداد اعشاری با نقطه (.) وارد شوند']);
-    wsGuide.addRow(['- سلول‌های خالی قابل قبول نیستند']);
+    wsGuide.addRow(['- اعداد اعشاری با نقطه (.) یا ممیز فارسی (٫) قابل پذیرش هستند']);
+    wsGuide.addRow(['- در طرح‌های RCBD، مربع لاتین و کرت‌های خردشده، حداکثر ۱ سلول خالی (داده گمشده) به‌صورت خودکار با فرمول یتس/اندرسون برآورد می‌شود']);
     wsGuide.addRow(['- برای طرح LSD: ستون‌های row و col اضافه کنید']);
-    wsGuide.addRow(['- برای طرح فاکتوریل: ستون‌های factorA و factorB اضافه کنید']);
+    wsGuide.addRow(['- برای طرح فاکتوریل و کرت‌های خردشده: ستون‌های factorA و factorB اضافه کنید']);
+    wsGuide.addRow(['- برای تجزیه چندمشاهده‌ای (Subsampling): ستون اختیاری sample (شماره نمونه فرعی) اضافه کنید']);
     wsGuide.getRow(1).font = { bold: true, size: 14 };
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

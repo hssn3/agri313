@@ -59,7 +59,7 @@ export const HistoryStore = {
   save(record: Omit<ProjectRecord, 'id' | 'createdAt' | 'updatedAt' | 'version'>): ProjectRecord {
     const projects = load();
     const now = new Date().toISOString();
-    const appVersion = (window as any).__APP_VERSION__ ?? '1.3.0';
+    const appVersion = (window as any).__APP_VERSION__ ?? '2.0.0';
 
     const newRecord: ProjectRecord = {
       ...record,

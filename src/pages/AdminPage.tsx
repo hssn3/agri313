@@ -79,8 +79,15 @@ export const AdminPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         fetch(`${API_BASE}/admin/vouchers`, { headers }),
       ]);
       const [sJson, uJson, vJson] = await Promise.all([sRes.json(), uRes.json(), vRes.json()]);
+      if (sRes.status === 401 || sRes.status === 403) {
+        setIsUnlocked(false);
+        if (tok && tok !== 'open-admin') {
+          setError(sJson.error || 'رمز مدیریت (ADMIN_TOKEN) نامعتبر است.');
+        }
+        return;
+      }
       if (!sRes.ok || !sJson.success) {
-        setIsUnlocked(true);
+        setError(sJson.error || 'خطا در دریافت اطلاعات مدیریت.');
         return;
       }
       setIsUnlocked(true);

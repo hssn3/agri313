@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { DataRow, ExperimentalConfig, DesignType } from '../types';
 import { parseCSV } from '../services/analysisService';
+import { parseNum } from '../engine/statsEngine';
 import { getSampleData, getSampleDatasetsForDesign, type SampleDataset } from '../services/sampleData';
 import { useBookRef, BookRefLink } from '../contexts/BookRefContext';
 
@@ -40,13 +41,17 @@ function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
   const lower = headers.map(h => h.toLowerCase());
   const idx = (k: string) => lower.indexOf(k);
   const at = (cols: string[], k: string) => (idx(k) >= 0 ? (cols[idx(k)] ?? '').trim() : '');
-  const num = (cols: string[], k: string) => { const v = parseInt(at(cols, k), 10); return isNaN(v) ? undefined : v; };
+  const normalizeDigits = (s: string) => s
+    .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/٫/g, '.');
+  const num = (cols: string[], k: string) => { const v = parseInt(normalizeDigits(at(cols, k)), 10); return isNaN(v) ? undefined : v; };
 
   return table.slice(1).map((cols, i) => {
     const values: Record<string, string> = {};
     config.traits.forEach(t => {
       const k = lower.indexOf(t.toLowerCase());
-      values[t] = k >= 0 ? (cols[k] ?? '').trim() : '';
+      values[t] = k >= 0 ? normalizeDigits((cols[k] ?? '').trim()) : '';
     });
     return {
       id: `csv_${i}`,
@@ -198,11 +203,18 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
   };
 
   const validate = () => {
-    const emptyCount = rows.filter(r => config.traits.some(t => (r.values[t] ?? '').trim() === '' || isNaN(parseFloat(r.values[t])))).length;
-    if (emptyCount === 1 && (designType === DesignType.RCBD || designType === DesignType.LSD || designType === DesignType.SPLIT_PLOT)) {
-      return true; // ۱ داده گمشده به‌صورت خودکار با فرمول یتس برآورد می‌شود
-    }
-    if (emptyCount > 0) return confirm('برخی سلول‌ها خالی یا غیرعددی هستند. آیا می‌خواهید ادامه دهید؟');
+    const isSub = (config.samplesPerUnit ?? 1) > 1 || rows.some(r => r.sample != null && r.sample > 1);
+    const supportsSingleMissing =
+      !isSub && (
+        designType === DesignType.RCBD ||
+        designType === DesignType.LSD ||
+        designType === DesignType.SPLIT_PLOT
+      );
+    const excessMissing = config.traits.some(t => {
+      const missingCount = rows.filter(r => isNaN(parseNum(r.values[t]))).length;
+      return missingCount > (supportsSingleMissing ? 1 : 0);
+    });
+    if (excessMissing) return confirm('برخی سلول‌ها خالی یا غیرعددی هستند. آیا می‌خواهید ادامه دهید؟');
     return true;
   };
 
@@ -309,11 +321,12 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
                 {config.traits.map(trait => (
                   <td key={trait} className="px-1 py-1">
                     <input
-                      type="number"
-                      step="any"
+                      type="text"
+                      inputMode="decimal"
+                      dir="ltr"
                       value={row.values[trait]}
                       onChange={e => updateCell(row.id, trait, e.target.value)}
-                      placeholder={designType === DesignType.RCBD || designType === DesignType.LSD || designType === DesignType.SPLIT_PLOT ? 'عدد یا خالی' : 'عدد'}
+                      placeholder={!showSamples && (designType === DesignType.RCBD || designType === DesignType.LSD || designType === DesignType.SPLIT_PLOT) ? 'عدد یا خالی' : 'عدد'}
                       className="w-full px-2 py-1 text-center font-mono text-slate-800 dark:text-white bg-transparent border border-transparent hover:border-blue-300 dark:hover:border-blue-700 focus:border-blue-500 dark:focus:border-blue-400 rounded-lg outline-none transition-colors"
                     />
                   </td>

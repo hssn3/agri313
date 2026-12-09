@@ -59,7 +59,7 @@ export const BOOK_REFERENCE: Record<DesignType, { chapter: string; pages: string
     examples: 'مثال ۲-۸ (فاکتوریل ۲×۲ نیتروژن و عمق شخم بر چغندرقند، ص ۲۰۹)',
   },
   SPLIT_PLOT: {
-    chapter: 'بخش یازدهم: طرح کرت‌های خرد شده (Split Plot)',
+    chapter: 'بخش یازدهم: طرح کرت‌های خردشده (Split-Plot)',
     pages: 'ص ۳۱۳ تا ۳۳۸',
     examples: 'مثال ۱-۱۱ (تاریخ کاشت و رقم در ۳ تکرار، ص ۳۱۸)',
   },
@@ -100,14 +100,30 @@ const METHOD_NOTE: Record<ComparisonMethod, string> = {
 const fmt = (v: number, d = 4) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 const pText = (p: number) => (p < 0.0001 ? 'کمتر از ۰٫۰۰۰۱' : fmt(p, 4));
 
+function designModel(design: DesignType, cfg: ExperimentalConfig): string {
+  const s = Math.max(1, cfg.samplesPerUnit ?? 1);
+  if (design === 'CRD' && s > 1) return 'Y_ijk = μ + τ_i + ε_ij + δ_ijk  (ε: خطای آزمایشی، δ: خطای نمونه‌برداری)';
+  if (design === 'RCBD' && s > 1) return 'Y_ijk = μ + τ_i + β_j + ε_ij + δ_ijk  (ε: خطای آزمایشی، δ: خطای نمونه‌برداری)';
+  if (design === 'LSD' && s > 1) return 'Y_ijkl = μ + τ_i + ρ_j + κ_k + ε_ijk + δ_ijkl  (ε: خطای آزمایشی، δ: خطای نمونه‌برداری)';
+  if (design === 'FACTORIAL' && cfg.factors?.baseDesign === 'CRD') return 'Y_ijk = μ + A_i + B_j + (A×B)_ij + ε_ijk  (پایه CRD)';
+  return MODEL[design] ?? '';
+}
+
 function designDf(design: DesignType, cfg: ExperimentalConfig): string {
   const t = cfg.treatments, r = cfg.replications;
+  const s = Math.max(1, cfg.samplesPerUnit ?? 1);
   const a = cfg.factors?.factorA ?? cfg.plots?.mainPlots ?? 0;
   const b = cfg.factors?.factorB ?? cfg.plots?.subPlots ?? 0;
   switch (design) {
-    case 'CRD': return `تیمار: t−1 = ${t - 1} · خطا: N−t = ${t * r - t} · کل: N−1 = ${t * r - 1}`;
-    case 'RCBD': return `تیمار: t−1 = ${t - 1} · بلوک: r−1 = ${r - 1} · خطا: (t−1)(r−1) = ${(t - 1) * (r - 1)}`;
-    case 'LSD': return `تیمار/ردیف/ستون: t−1 = ${t - 1} · خطا: (t−1)(t−2) = ${(t - 1) * (t - 2)}`;
+    case 'CRD': return s > 1
+      ? `تیمار: t−1 = ${t - 1} · خطای آزمایشی: t(r−1) = ${t * (r - 1)} · خطای نمونه‌برداری: tr(s−1) = ${t * r * (s - 1)} · کل: trs−1 = ${t * r * s - 1}`
+      : `تیمار: t−1 = ${t - 1} · خطا: N−t = ${t * r - t} · کل: N−1 = ${t * r - 1}`;
+    case 'RCBD': return s > 1
+      ? `بلوک: r−1 = ${r - 1} · تیمار: t−1 = ${t - 1} · خطای آزمایشی: (t−1)(r−1) = ${(t - 1) * (r - 1)} · خطای نمونه‌برداری: tr(s−1) = ${t * r * (s - 1)}`
+      : `تیمار: t−1 = ${t - 1} · بلوک: r−1 = ${r - 1} · خطا: (t−1)(r−1) = ${(t - 1) * (r - 1)}`;
+    case 'LSD': return s > 1
+      ? `تیمار/ردیف/ستون: t−1 = ${t - 1} · خطای آزمایشی: (t−1)(t−2) = ${(t - 1) * (t - 2)} · خطای نمونه‌برداری: t²(s−1) = ${t * t * (s - 1)}`
+      : `تیمار/ردیف/ستون: t−1 = ${t - 1} · خطا: (t−1)(t−2) = ${(t - 1) * (t - 2)}`;
     case 'FACTORIAL': return cfg.factors?.baseDesign === 'CRD'
       ? `A: a−1 = ${a - 1} · B: b−1 = ${b - 1} · A×B: (a−1)(b−1) = ${(a - 1) * (b - 1)} · خطا (CRD): ab(r−1) = ${a * b * (r - 1)}`
       : `تکرار: r−1 = ${r - 1} · A: a−1 = ${a - 1} · B: b−1 = ${b - 1} · A×B: (a−1)(b−1) = ${(a - 1) * (b - 1)} · خطا (RCBD): (ab−1)(r−1) = ${(a * b - 1) * (r - 1)}`;
@@ -247,7 +263,7 @@ export function buildTutorReport(params: {
     title: '۱) چرا این طرح؟',
     blocks: [
       { kind: 'why', text: DESIGN_WHY[designType] ?? '' },
-      { kind: 'model', title: 'مدل آماری', text: MODEL[designType] ?? '' },
+      { kind: 'model', title: 'مدل آماری', text: designModel(designType, config) },
       { kind: 'text', title: 'درجات آزادی', text: designDf(designType, config) },
     ],
   });

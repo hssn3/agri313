@@ -4,6 +4,7 @@ import {
   ScatterChart, Scatter, ComposedChart, Line, ResponsiveContainer, Cell,
 } from 'recharts';
 import { AnalysisResult, DataRow } from '../types';
+import { parseNum } from '../engine/statsEngine';
 import { BookRefLink } from '../contexts/BookRefContext';
 
 interface Props {
@@ -23,9 +24,10 @@ export const Visualizations: React.FC<Props> = ({ data = [], result }) => {
   const { postHocResults, correlationMatrix, regressionResults, polynomialResponses, interactionSlices } = result;
   const traits = Object.keys(postHocResults);
   const [activeTrait, setActiveTrait] = useState(traits[0] || '');
+  const currentTrait = traits.includes(activeTrait) ? activeTrait : (traits[0] || '');
 
-  const ph = postHocResults[activeTrait];
-  const slices = interactionSlices?.[activeTrait] ?? [];
+  const ph = postHocResults[currentTrait];
+  const slices = interactionSlices?.[currentTrait] ?? [];
 
   const barData = ph?.groups.map(g => ({
     name: g.name,
@@ -40,8 +42,8 @@ export const Visualizations: React.FC<Props> = ({ data = [], result }) => {
     if (!firstReg || !data.length) return { points: [], curve: [] };
     const pts: { x: number; y: number }[] = [];
     data.forEach(d => {
-      const x = parseFloat(d.values[firstReg.independentTrait]);
-      const y = parseFloat(d.values[firstReg.dependentTrait]);
+      const x = parseNum(d.values[firstReg.independentTrait]);
+      const y = parseNum(d.values[firstReg.dependentTrait]);
       if (!isNaN(x) && !isNaN(y)) pts.push({ x, y });
     });
     if (pts.length < 2) return { points: [], curve: [] };
@@ -98,7 +100,7 @@ export const Visualizations: React.FC<Props> = ({ data = [], result }) => {
         <div className="flex gap-2 flex-wrap">
           {traits.map(t => (
             <button key={t} onClick={() => setActiveTrait(t)}
-              className={`px-4 py-1.5 rounded-full text-sm font-bold transition-colors ${activeTrait === t ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>
+              className={`px-4 py-1.5 rounded-full text-sm font-bold transition-colors ${currentTrait === t ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>
               {t}
             </button>
           ))}
@@ -108,7 +110,7 @@ export const Visualizations: React.FC<Props> = ({ data = [], result }) => {
       {/* نمودار میله‌ای مقایسه میانگین‌ها */}
       {ph && ph.groups.length > 0 && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-4 text-sm">میانگین تیمارها و گروه‌بندی حروفی — {activeTrait}</h4>
+          <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-4 text-sm">میانگین تیمارها و گروه‌بندی حروفی — {currentTrait}</h4>
           <ResponsiveContainer width="100%" height={320}>
             <BarChart data={barData} margin={{ top: 30, right: 20, left: 10, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -129,7 +131,7 @@ export const Visualizations: React.FC<Props> = ({ data = [], result }) => {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h4 className="font-black text-slate-800 dark:text-white text-sm">
-                🔪 برش اثرات ساده (Simple Effects / Interaction Slice) — {activeTrait}
+                🔪 برش اثرات ساده (Simple Effects / Interaction Slice) — {currentTrait}
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
                 بررسی معنی‌داری اثر عامل دوم در هر سطح از عامل اول (مناسب هنگام معنی‌دار شدن اثر متقابل A×B)

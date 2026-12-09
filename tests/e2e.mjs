@@ -21,7 +21,7 @@ const DESIGNS = [
 ];
 
 const browser = await puppeteer.launch({
-  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   headless: 'new', args: ['--no-sandbox'], defaultViewport: { width: 1360, height: 1100 },
 });
 const results = [];

@@ -231,8 +231,8 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
                   {samplesPerUnit > 1
-                    ? `تجزیه چندمشاهدهای (Subsampling) با ${samplesPerUnit} نمونه فرعی و تفکیک خطای نمونه‌برداری فعال می‌شود.`
-                    : '۱ = طرح استاندارد تک‌مشاهدهای (برای نمونه‌برداری درون کرت، عدد ۲ یا بیشتر بزنید)'}
+                    ? `تجزیه چندمشاهده‌ای (Subsampling) با ${samplesPerUnit} نمونه فرعی و تفکیک خطای نمونه‌برداری فعال می‌شود.`
+                    : '۱ = طرح استاندارد تک‌مشاهده‌ای (برای نمونه‌برداری درون کرت، عدد ۲ یا بیشتر بزنید)'}
                 </p>
               </div>
             )}

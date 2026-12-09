@@ -4,6 +4,7 @@
  */
 import express from 'express';
 import cors from 'cors';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import authRouter from './routes/auth.js';
@@ -73,12 +74,14 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ success: false, error: 'مسیر API یافت نشد.' });
 });
 
-// ── کتاب منبع دیجیتال دکتر پیغمبری ────────────────────────────
+// ── کتاب منبع دیجیتال (اختیاری؛ فقط در صورت وجود پوشه روی دیسک فعال می‌شود) ──
 const bookPath = path.join(__dirname, '..', 'کتاب منبع');
-const bookStatic = express.static(bookPath, { maxAge: '1d' });
-app.use('/book', bookStatic);
-app.use(encodeURI('/کتاب منبع'), bookStatic);
-app.use('/کتاب منبع', bookStatic);
+if (fs.existsSync(bookPath)) {
+  const bookStatic = express.static(bookPath, { maxAge: '1d' });
+  app.use('/book', bookStatic);
+  app.use(encodeURI('/کتاب منبع'), bookStatic);
+  app.use('/کتاب منبع', bookStatic);
+}
 
 // ── Static Files (SPA) ───────────────────────────────────────
 const distPath = path.join(__dirname, '..', 'dist');

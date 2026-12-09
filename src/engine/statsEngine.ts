@@ -35,8 +35,29 @@ import type {
   SubsamplingInfo, BartlettResult, BartlettGroupVariance,
 } from '../types/index.js';
 
+/** تبدیل ایمن اعداد فارسی/عربی و اعشار (٫) به عدد استاندارد جاوااسکریپت */
+export function parseNum(raw: string | number | undefined | null): number {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+  if (raw == null) return NaN;
+  let cleaned = String(raw)
+    .trim()
+    .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/٫/g, '.')
+    .replace(/[٬\s]/g, '')
+    .replace(/[−–—]/g, '-');
+  if (/^-?\d+,\d{1,2}$/.test(cleaned)) {
+    cleaned = cleaned.replace(',', '.');
+  } else {
+    cleaned = cleaned.replace(/,/g, '');
+  }
+  if (!cleaned) return NaN;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 function getValues(data: DataRow[], trait: string): number[] {
-  return data.map(r => parseFloat(r.values[trait])).filter(v => !isNaN(v));
+  return data.map(r => parseNum(r.values[trait])).filter(v => !isNaN(v));
 }
 
 function mean(arr: number[]): number {
@@ -190,7 +211,7 @@ export class StatsEngine {
   // ==========================================================
   // ۱) ANOVA — طرح کاملاً تصادفی (CRD)
   // منطبق بر بخش سوم کتاب دکتر پیغمبری (ص ۲۷-۵۲)
-  // پشتیبانی از متعادل، نامتعادل (ص ۴۲) و چندمشاهدهای/نمونه‌برداری (بخش ۳-۹، ص ۴۶)
+  // پشتیبانی از متعادل، نامتعادل (ص ۴۲) و چندمشاهده‌ای/نمونه‌برداری (بخش ۳-۹، ص ۴۶)
   // ==========================================================
   static crdAnova(data: DataRow[], traits: string[], cfg?: ExperimentalConfig): Record<string, AnovaResult> {
     assertValid(data, DesignType.CRD, cfg);
@@ -198,7 +219,7 @@ export class StatsEngine {
 
     traits.forEach(trait => {
       const validRows = data
-        .map(d => ({ tr: d.treatment, rep: d.rep, sample: d.sample, v: parseFloat(d.values[trait]) }))
+        .map(d => ({ tr: d.treatment, rep: d.rep, sample: d.sample, v: parseNum(d.values[trait]) }))
         .filter(d => !isNaN(d.v));
 
       const groups: Record<string, number[]> = {};
@@ -229,7 +250,7 @@ export class StatsEngine {
       const msTr = SStr / dfTr;
       const grandMean = G / N;
 
-      // حالت چندمشاهدهای (Subsampling — بخش ۳-۹، ص ۴۶–۵۲ کتاب)
+      // حالت چندمشاهده‌ای (Subsampling — بخش ۳-۹، ص ۴۶–۵۲ کتاب)
       if (hasSubsampling) {
         const U = euLists.length;
         const SSEU = euLists.reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
@@ -316,7 +337,7 @@ export class StatsEngine {
           grandMean: Math.round(grandMean * 1e4) / 1e4,
           cv: Math.round(cv * 100) / 100,
           subsampling,
-          bookCitation: 'کتاب دکتر پیغمبری، بخش ۳-۹، ص ۴۷–۴۸ (طرح کاملاً تصادفی چندمشاهدهای)',
+          bookCitation: 'کتاب دکتر پیغمبری، بخش ۳-۹، ص ۴۷–۴۸ (طرح کاملاً تصادفی چندمشاهده‌ای)',
           bookPage: 47,
           formulaSteps,
           sources: [
@@ -410,7 +431,7 @@ export class StatsEngine {
   // ==========================================================
   // ۲) ANOVA — طرح بلوک‌های کامل تصادفی (RCBD)
   // منطبق بر بخش چهارم کتاب دکتر پیغمبری (ص ۸۷-۱۱۵)
-  // شامل برآورد داده گمشده یتس (ص ۹۳)، سودمندی نسبی RE (ص ۹۷) و چندمشاهدهای (بخش ۴-۷، ص ۱۰۰)
+  // شامل برآورد داده گمشده یتس (ص ۹۳)، سودمندی نسبی RE (ص ۹۷) و چندمشاهده‌ای (بخش ۴-۷، ص ۱۰۰)
   // ==========================================================
   static rcbdAnova(data: DataRow[], traits: string[], cfg: ExperimentalConfig): Record<string, AnovaResult> {
     assertValid(data, DesignType.RCBD, cfg);
@@ -425,10 +446,10 @@ export class StatsEngine {
         t: d.treatment,
         r: d.rep,
         sample: d.sample,
-        v: parseFloat(d.values[trait]),
+        v: parseNum(d.values[trait]),
       }));
 
-      // تشخیص چندمشاهدهای در RCBD (بخش ۴-۷ و ۴-۸، ص ۱۰۰–۱۰۴ کتاب)
+      // تشخیص چندمشاهده‌ای در RCBD (بخش ۴-۷ و ۴-۸، ص ۱۰۰–۱۰۴ کتاب)
       const euMap: Record<string, number[]> = {};
       rowsWithVal.forEach(d => {
         if (!isNaN(d.v)) {
@@ -555,7 +576,7 @@ export class StatsEngine {
           cv: Math.round(cv * 100) / 100,
           relativeEfficiency,
           subsampling,
-          bookCitation: 'کتاب دکتر پیغمبری، بخش ۴-۸، ص ۱۰۲–۱۰۴ (RCBD چندمشاهدهای)',
+          bookCitation: 'کتاب دکتر پیغمبری، بخش ۴-۸، ص ۱۰۲–۱۰۴ (RCBD چندمشاهده‌ای)',
           bookPage: 102,
           formulaSteps,
           sources: [
@@ -737,7 +758,7 @@ export class StatsEngine {
   // ==========================================================
   // ۳) ANOVA — طرح مربع لاتین (LSD)
   // منطبق بر بخش پنجم کتاب دکتر پیغمبری (ص ۱۲۵-۱۵۵)
-  // پشتیبانی از تک‌مشاهدهای، برآورد یتس، RE سه‌گانه و چندمشاهدهای (نمونه‌برداری)
+  // پشتیبانی از تک‌مشاهده‌ای، برآورد یتس، RE سه‌گانه و چندمشاهده‌ای (نمونه‌برداری)
   // ==========================================================
   static lsdAnova(data: DataRow[], traits: string[], cfg: ExperimentalConfig): Record<string, AnovaResult> {
     assertValid(data, DesignType.LSD, cfg);
@@ -749,13 +770,13 @@ export class StatsEngine {
     traits.forEach(trait => {
       const rowsWithVal = data.map(d => ({
         id: d.id,
-        v: parseFloat(d.values[trait]),
+        v: parseNum(d.values[trait]),
         tr: d.treatment,
         row: d.row ?? 0,
         col: d.col ?? 0,
       }));
 
-      // تشخیص چندمشاهدهای در مربع لاتین (تمرین ۷-۵ ص ۱۴۷ و سؤالات ۱۵، ۲۹، ۳۹، ۶۲)
+      // تشخیص چندمشاهده‌ای در مربع لاتین (تمرین ۷-۵ ص ۱۴۷ و سؤالات ۱۵، ۲۹، ۳۹، ۶۲)
       const euMap: Record<string, number[]> = {};
       rowsWithVal.forEach(d => {
         if (!isNaN(d.v)) {
@@ -840,7 +861,7 @@ export class StatsEngine {
 
         const formulaSteps: NumericalFormulaStep[] = [
           {
-            label: 'ضریب تصحیح مربع لاتین چندمشاهدهای',
+            label: 'ضریب تصحیح مربع لاتین چندمشاهده‌ای',
             symbol: 'CF',
             formulaTex: 'CF = \\frac{G^2}{r^2 \\cdot s}',
             calculationStr: `CF = (${G.toFixed(2)})² ÷ ${Nsub}`,
@@ -874,7 +895,7 @@ export class StatsEngine {
           relativeEfficiencyCol,
           relativeEfficiencyCrd,
           subsampling,
-          bookCitation: 'کتاب دکتر پیغمبری، بخش پنجم، ص ۱۴۳ و ۱۴۷ (مربع لاتین چندمشاهدهای)',
+          bookCitation: 'کتاب دکتر پیغمبری، بخش پنجم، ص ۱۴۳ و ۱۴۷ (مربع لاتین چندمشاهده‌ای)',
           bookPage: 147,
           formulaSteps,
           sources: [
@@ -1058,7 +1079,7 @@ export class StatsEngine {
     const N = a * b * r;
 
     traits.forEach(trait => {
-      const vals = data.map(d => ({ v: parseFloat(d.values[trait]), fa: d.factorA ?? 1, fb: d.factorB ?? 1, rep: d.rep }))
+      const vals = data.map(d => ({ v: parseNum(d.values[trait]), fa: d.factorA ?? 1, fb: d.factorB ?? 1, rep: d.rep }))
                        .filter(d => !isNaN(d.v));
       if (vals.length < 4) return;
       const G = sum(vals.map(d => d.v));
@@ -1162,7 +1183,7 @@ export class StatsEngine {
   }
 
   // ==========================================================
-  // ۵) ANOVA — طرح کرت‌های خرد شده (Split-Plot)
+  // ۵) ANOVA — طرح کرت‌های خردشده (Split-Plot)
   // منطبق بر بخش یازدهم کتاب دکتر پیغمبری (ص ۳۱۳-۳۳۸)
   // ==========================================================
   static splitPlotAnova(data: DataRow[], traits: string[], cfg: ExperimentalConfig): Record<string, AnovaResult> {
@@ -1174,7 +1195,7 @@ export class StatsEngine {
     traits.forEach(trait => {
       const rowsWithVal = data.map(d => ({
         id: d.id,
-        v: parseFloat(d.values[trait]),
+        v: parseNum(d.values[trait]),
         fa: d.factorA ?? d.mainPlot ?? 1,
         fb: d.factorB ?? d.subPlot ?? 1,
         rep: d.rep,
@@ -1372,7 +1393,7 @@ export class StatsEngine {
   ): OrthogonalContrast[] {
     const tGroups: Record<string, number[]> = {};
     data.forEach(d => {
-      const v = parseFloat(d.values[trait]);
+      const v = parseNum(d.values[trait]);
       if (!isNaN(v)) {
         if (!tGroups[d.treatment]) tGroups[d.treatment] = [];
         tGroups[d.treatment].push(v);
@@ -1439,7 +1460,7 @@ export class StatsEngine {
     anova: AnovaResult, method: ComparisonMethod,
     cfg: ExperimentalConfig,
   ): PostHocResult {
-    // در طرح‌های چندمشاهدهای (Subsampling) خطای آزمایشی (و نه خطای نمونه‌برداری) مبنای مقایسه است؛
+    // در طرح‌های چندمشاهده‌ای (Subsampling) خطای آزمایشی (و نه خطای نمونه‌برداری) مبنای مقایسه است؛
     // در طرح کرت‌های خردشده (Split-Plot) خطای ب (آخرین خطای غیرنمونه‌برداری) مبنای مقایسه است.
     const nonSamplingErrRows = anova.sources.filter(s =>
       (s.source.includes('خطا') || s.source.toLowerCase().includes('error')) &&
@@ -1468,7 +1489,7 @@ export class StatsEngine {
     const tMeans: Record<string, number[]> = {};
     let missingInjected = false;
     data.forEach(d => {
-      const raw = parseFloat(d.values[trait]);
+      const raw = parseNum(d.values[trait]);
       let v = raw;
       if (isNaN(v) && anova.missingPlot && !missingInjected) {
         const matchById = anova.missingPlot.rowId && d.id === anova.missingPlot.rowId;
@@ -1684,11 +1705,11 @@ export class StatsEngine {
     let bookCitation = '';
 
     const numOrDot = (v: string | undefined) => {
-      const n = parseFloat(String(v ?? ''));
+      const n = parseNum(String(v ?? ''));
       return isNaN(n) ? '.' : String(n);
     };
     const numOrNA = (v: string | undefined) => {
-      const n = parseFloat(String(v ?? ''));
+      const n = parseNum(String(v ?? ''));
       return isNaN(n) ? 'NA' : String(n);
     };
 
@@ -1709,7 +1730,7 @@ export class StatsEngine {
 
     if (designType === DesignType.CRD) {
       bookCitation = isSub
-        ? 'بخش سوم، ص ۵۳ و ۴۷ کتاب دکتر پیغمبری (برنامه SAS برای CRD چندمشاهدهای)'
+        ? 'بخش سوم، ص ۵۳ و ۴۷ کتاب دکتر پیغمبری (برنامه SAS برای CRD چندمشاهده‌ای)'
         : 'بخش سوم، ص ۵۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح کاملاً تصادفی)';
       sasDataStep = isSub
         ? `DATA CRD_SUB;\n  INPUT rep trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
@@ -1718,7 +1739,7 @@ export class StatsEngine {
         ? `PROC GLM DATA=CRD_SUB;\n  CLASS rep trt obs;\n  MODEL ${safeTrait} = trt rep(trt);\n  TEST H=trt E=rep(trt);\n  MEANS trt / DUNCAN TUKEY LSD E=rep(trt) LINES;\nRUN;\nQUIT;`
         : `PROC GLM DATA=CRD_EXP;\n  CLASS trt;\n  MODEL ${safeTrait} = trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
       rScript = isSub
-        ? `# تحلیل طرح کاملاً تصادفی چندمشاهدهای (CRD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ trt + Error(trt:rep), data = data)\nsummary(model)\n# آزمون بارتلت روی میانگین واحدهای آزمایشی\nunit_means <- aggregate(${safeTrait} ~ trt + rep, data = data, FUN = mean)\nbartlett.test(${safeTrait} ~ trt, data = unit_means)`
+        ? `# تحلیل طرح کاملاً تصادفی چندمشاهده‌ای (CRD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ trt + Error(trt:rep), data = data)\nsummary(model)\n# آزمون بارتلت روی میانگین واحدهای آزمایشی\nunit_means <- aggregate(${safeTrait} ~ trt + rep, data = data, FUN = mean)\nbartlett.test(${safeTrait} ~ trt, data = unit_means)`
         : `# تحلیل طرح کاملاً تصادفی (CRD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = c(${data.map(d => d.rep).join(',')}),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\n# آزمون همگنی واریانس بارتلت\nbartlett.test(${safeTrait} ~ trt, data = data)\n\nmodel <- aov(${safeTrait} ~ trt, data = data)\nsummary(model)\ncv.model(model)\n\n# آزمون مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
       spssSyntax = isSub
         ? `GLM ${safeTrait} BY trt rep\n  /RANDOM = rep(trt)\n  /DESIGN = trt rep(trt).`
@@ -1727,7 +1748,7 @@ export class StatsEngine {
 
     } else if (designType === DesignType.RCBD) {
       bookCitation = isSub
-        ? 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS BLOCKOBS برای RCBD چندمشاهدهای)'
+        ? 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS BLOCKOBS برای RCBD چندمشاهده‌ای)'
         : 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS برای طرح بلوک‌های کامل تصادفی)';
       sasDataStep = isSub
         ? `DATA BLOCKOBS;\n  INPUT block trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
@@ -1736,7 +1757,7 @@ export class StatsEngine {
         ? `PROC GLM DATA=BLOCKOBS;\n  CLASS block trt obs;\n  MODEL ${safeTrait} = block trt block*trt;\n  TEST H=block trt E=block*trt;\n  MEANS trt / DUNCAN TUKEY LSD E=block*trt LINES;\nRUN;\nQUIT;`
         : `PROC GLM DATA=BLOCK_EXP;\n  CLASS block trt;\n  MODEL ${safeTrait} = block trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
       rScript = isSub
-        ? `# تحلیل طرح بلوک‌های کامل تصادفی چندمشاهدهای (RCBD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt + Error(block:trt), data = data)\nsummary(model)`
+        ? `# تحلیل طرح بلوک‌های کامل تصادفی چندمشاهده‌ای (RCBD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt + Error(block:trt), data = data)\nsummary(model)`
         : `# تحلیل طرح بلوک‌های کامل تصادفی (RCBD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt, data = data)\nsummary(model)\ncv.model(model)\n\n# مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
       spssSyntax = isSub
         ? `GLM ${safeTrait} BY block trt\n  /DESIGN = block trt block*trt.`
@@ -1745,7 +1766,7 @@ export class StatsEngine {
 
     } else if (designType === DesignType.LSD) {
       bookCitation = isSub
-        ? 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS SQUAROBS برای مربع لاتین چندمشاهدهای)'
+        ? 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS SQUAROBS برای مربع لاتین چندمشاهده‌ای)'
         : 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح مربع لاتین)';
       sasDataStep = isSub
         ? `DATA SQUAROBS;\n  INPUT row col trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
@@ -1754,7 +1775,7 @@ export class StatsEngine {
         ? `PROC GLM DATA=SQUAROBS;\n  CLASS row col trt obs;\n  MODEL ${safeTrait} = row col trt row*col;\n  TEST H=row col trt E=row*col;\n  MEANS trt / DUNCAN TUKEY E=row*col LINES;\nRUN;\nQUIT;`
         : `PROC GLM DATA=LATIN_SQUARE;\n  CLASS row col trt;\n  MODEL ${safeTrait} = row col trt;\n  MEANS trt / DUNCAN TUKEY LINES;\nRUN;\nQUIT;`;
       rScript = isSub
-        ? `# تحلیل طرح مربع لاتین چندمشاهدهای (LSD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt + Error(row:col), data = data)\nsummary(model)`
+        ? `# تحلیل طرح مربع لاتین چندمشاهده‌ای (LSD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt + Error(row:col), data = data)\nsummary(model)`
         : `# تحلیل طرح مربع لاتین (LSD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt, data = data)\nsummary(model)\ncv.model(model)\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)`;
       spssSyntax = isSub
         ? `GLM ${safeTrait} BY row col trt\n  /DESIGN = row col trt row*col.`
@@ -1858,7 +1879,7 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
   // ==========================================================
   static transformData(data: DataRow[], trait: string, type: 'log' | 'sqrt' | 'arcsin' | 'reciprocal'): DataRow[] {
     return data.map(d => {
-      const v = parseFloat(d.values[trait]);
+      const v = parseNum(d.values[trait]);
       if (isNaN(v)) return d;
       let newVal = v;
       if (type === 'log') {
@@ -1888,7 +1909,7 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
   private static _pairs(data: DataRow[], t1: string, t2: string): { x: number[]; y: number[] } {
     const x: number[] = [], y: number[] = [];
     data.forEach(d => {
-      const v1 = parseFloat(d.values[t1]), v2 = parseFloat(d.values[t2]);
+      const v1 = parseNum(d.values[t1]), v2 = parseNum(d.values[t2]);
       if (!isNaN(v1) && !isNaN(v2)) { x.push(v1); y.push(v2); }
     });
     return { x, y };
@@ -2059,7 +2080,7 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
       .map(d => ({
         a: d.factorA ?? d.mainPlot,
         b: d.factorB ?? d.subPlot,
-        v: parseFloat(d.values[trait]),
+        v: parseNum(d.values[trait]),
       }))
       .filter(r => r.a != null && r.b != null && !isNaN(r.v));
 
@@ -2211,7 +2232,7 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
       basis === 'within-treatment'
         ? 'محاسبه‌شده روی واریانس درون‌تیماری (دقیق برای طرح CRD)'
         : basis === 'unit-means'
-          ? 'محاسبه‌شده روی میانگین واحدهای آزمایشی در هر تیمار (طرح چندمشاهدهای)'
+          ? 'محاسبه‌شده روی میانگین واحدهای آزمایشی در هر تیمار (طرح چندمشاهده‌ای)'
           : basis === 'block-adjusted'
             ? 'محاسبه‌شده روی مشاهدات تعدیل‌شده نسبت به اثر بلوک (یادآوری کتاب ص ۱۲۲: آزمون بارتلت کلاسیک مخصوص CRD است و در طرح‌های بلوک‌دار برای بررسی تقریبی همگنی واریانس به کار می‌رود)'
             : 'محاسبه‌شده مستقیم از جدول واریانس‌ها';
@@ -2253,11 +2274,11 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
 
     traits.forEach(trait => {
       const valid = data
-        .map(d => ({ tr: d.treatment, rep: d.rep, row: d.row, col: d.col, v: parseFloat(d.values[trait]) }))
+        .map(d => ({ tr: d.treatment, rep: d.rep, row: d.row, col: d.col, v: parseNum(d.values[trait]) }))
         .filter(d => !isNaN(d.v));
       if (valid.length < 4) return;
 
-      // اگر چندمشاهدهای باشد، ابتدا میانگین هر واحد آزمایشی گرفته می‌شود
+      // اگر چندمشاهده‌ای باشد، ابتدا میانگین هر واحد آزمایشی گرفته می‌شود
       const unitMap = new Map<string, { tr: string; rep: number; vals: number[] }>();
       valid.forEach(d => {
         const key = designType === DesignType.LSD ? `${d.row}__${d.col}__${d.tr}` : `${d.tr}__${d.rep}`;
@@ -2346,11 +2367,11 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
       );
     const missingByTrait = traits.map(tr => ({
       tr,
-      count: data.filter(row => isNaN(parseFloat(row.values[tr]))).length,
+      count: data.filter(row => isNaN(parseNum(row.values[tr]))).length,
     }));
     const excessMissing = missingByTrait.filter(x => x.count > (supportsSingleMissing ? 1 : 0));
     if (excessMissing.length > 0) {
-      const badRows = data.filter(row => traits.some(tr => isNaN(parseFloat(row.values[tr]))));
+      const badRows = data.filter(row => traits.some(tr => isNaN(parseNum(row.values[tr]))));
       msgs.push(`${badRows.length} ردیف مقدار خالی یا غیرعددی دارد؛ همهٔ سلول‌های صفات باید عدد باشند${supportsSingleMissing ? ' (حداکثر ۱ دادهٔ گمشده در هر صفت با فرمول یتس/اندرسون مجاز است).' : '.'}`);
     }
 
