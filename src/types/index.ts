@@ -30,7 +30,7 @@ export interface ExperimentalConfig {
   replications: number;
   traits: string[];
   traitLabels?: Record<string, string>; // نام فارسی صفات
-  factors?: { factorA: number; factorB: number; labelA?: string; labelB?: string };
+  factors?: { factorA: number; factorB: number; labelA?: string; labelB?: string; baseDesign?: 'RCBD' | 'CRD' };
   plots?: { mainPlots: number; subPlots: number; labelMain?: string; labelSub?: string };
   researchTitle?: string;
   researcherName?: string;
@@ -127,6 +127,7 @@ export interface AnovaResult {
   relativeEfficiencyCol?: number;  // سودمندی نسبی مربع لاتین نسبت به بلوک ستونی
   relativeEfficiencyCrd?: number;  // سودمندی نسبی مربع لاتین نسبت به CRD
   splitPlotSE?: SplitPlotSE[];     // چهار خطای استاندارد مقایسه میانگین در کرت‌های خردشده
+  splitPlotErrorNote?: string;     // هشدار علمی در صورت بزرگ‌تر بودن MS_Eb از MS_Ea (بخش ۱۱-۵، ص ۳۱۷)
   missingPlot?: MissingPlotEstimation;
   bookCitation?: string;
   bookPage?: number;

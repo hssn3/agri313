@@ -14,10 +14,10 @@
     "start": "node dist-server/index.js",
     "dev:all": "concurrently \"npm run dev\" \"npm run server:dev\"",
     "deploy:sync": "bash scripts/deploy-sync.sh",
-    "test": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/engine.test.ts tests/peighambari_book.test.ts tests/science.test.ts tests/tutor.test.ts",
+    "test": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/engine.test.ts tests/peighambari_book.test.ts tests/science.test.ts tests/tutor.test.ts tests/comprehensive.test.ts",
     "test:api": "node --v8-pool-size=1 --test tests/api.test.mjs",
     "test:e2e": "node tests/e2e.mjs",
-    "test:all": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/engine.test.ts tests/peighambari_book.test.ts tests/science.test.ts tests/tutor.test.ts tests/api.test.mjs",
+    "test:all": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/engine.test.ts tests/peighambari_book.test.ts tests/science.test.ts tests/tutor.test.ts tests/comprehensive.test.ts tests/api.test.mjs",
     "build:version": "node scripts/bump-version.mjs patch \"بهبود و رفع اشکال\" && npm run build",
     "build:minor": "node scripts/bump-version.mjs minor && npm run build",
     "build:major": "node scripts/bump-version.mjs major && npm run build"

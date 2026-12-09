@@ -79,12 +79,36 @@ export function interpretAnova(anova: AnovaResult, designType: DesignType): stri
     );
   });
 
-  // خطای آزمایش
-  const errSrc = anova.sources.find(s => s.source.includes('خطا') || s.source.toLowerCase().includes('error b') || s.source.toLowerCase().includes('error'));
-  if (errSrc) {
+  // خطای آزمایش (در کرت‌های خردشده هر دو خطای الف و ب گزارش می‌شود)
+  const errRows = anova.sources.filter(s => s.source.includes('خطا') || s.source.toLowerCase().includes('error'));
+  if (errRows.length > 1) {
     parts.push(
-      `میانگین مربعات خطا (MSE) برابر با ${errSrc.ms.toFixed(4)} با ${errSrc.df} درجه آزادی بود.`
+      `میانگین مربعات خطای کرت اصلی (MSE_a) برابر با ${errRows[0].ms.toFixed(4)} (df = ${errRows[0].df}) ` +
+      `و میانگین مربعات خطای کرت فرعی (MSE_b) برابر با ${errRows[1].ms.toFixed(4)} (df = ${errRows[1].df}) بود.`
     );
+    if (anova.cvA != null && anova.cvB != null) {
+      parts.push(`ضرایب تغییرات آزمایشی به ترتیب CV(a) = ${anova.cvA.toFixed(2)}٪ و CV(b) = ${anova.cvB.toFixed(2)}٪ محاسبه شد.`);
+    }
+  } else if (errRows[0]) {
+    parts.push(
+      `میانگین مربعات خطا (MSE) برابر با ${errRows[0].ms.toFixed(4)} با ${errRows[0].df} درجه آزادی` +
+      (anova.cv != null ? ` و ضریب تغییرات آزمایشی (CV) برابر با ${anova.cv.toFixed(2)}٪ بود.` : ' بود.')
+    );
+  }
+
+  if (anova.relativeEfficiency != null) {
+    const effNote = anova.relativeEfficiency > 100
+      ? 'که نشان‌دهنده مؤثر بودن بلوک‌بندی در افزایش دقت آزمایش است.'
+      : 'که نشان می‌دهد بلوک‌بندی مزیت چشمگیری نسبت به طرح پایه ایجاد نکرده است.';
+    parts.push(`کارآیی نسبی طرح (RE) برابر با ${anova.relativeEfficiency.toFixed(1)}٪ به دست آمد ${effNote}`);
+  }
+
+  if (anova.missingPlot) {
+    parts.push(anova.missingPlot.note);
+  }
+
+  if (anova.splitPlotErrorNote) {
+    parts.push(anova.splitPlotErrorNote);
   }
 
   return parts.join(' ');
@@ -102,8 +126,33 @@ export function interpretPostHoc(ph: PostHocResult): string {
     DUNCAN: 'آزمون چنددامنه‌ای دانکن',
     TUKEY: 'آزمون Tukey HSD',
     LSD: 'آزمون LSD (کمترین تفاوت معنی‌دار)',
+    SNK: 'آزمون استیودنت-نیومن-کولز (SNK)',
+    DUNNETT: 'آزمون دانت (Dunnett — مقایسه با شاهد)',
   };
   const method = methodName[ph.method] || ph.method;
+
+  if (ph.method === 'DUNNETT') {
+    const controlName = ph.controlName || ph.groups.find(g => g.letter.includes('شاهد'))?.name || 'شاهد';
+    const controlGroup = ph.groups.find(g => g.name === controlName);
+    const sigOthers = ph.groups.filter(g => g.name !== controlName && g.isDifferentFromControl);
+    const nsOthers = ph.groups.filter(g => g.name !== controlName && !g.isDifferentFromControl);
+
+    let text = `بر اساس ${method} در سطح احتمال پنج درصد برای صفت ${ph.traitName} ` +
+      `(مقدار بحرانی D = ${ph.criticalValue != null ? ph.criticalValue.toFixed(4) : '—'}، شاهد: ${controlName}` +
+      `${controlGroup ? ` با میانگین ${controlGroup.mean.toFixed(4)}` : ''})، `;
+
+    if (sigOthers.length > 0) {
+      const sigList = sigOthers.map(g => `${g.name} (${g.mean.toFixed(4)}، اختلاف ${(g.diffWithControl ?? 0) >= 0 ? '+' : ''}${(g.diffWithControl ?? 0).toFixed(4)})`).join('، ');
+      text += `تیمارهای ${sigList} تفاوت معنی‌داری با تیمار شاهد داشتند. `;
+    } else {
+      text += `هیچ‌یک از تیمارها تفاوت معنی‌داری با تیمار شاهد نشان ندادند. `;
+    }
+
+    if (nsOthers.length > 0) {
+      text += `تیمارهای ${nsOthers.map(g => g.name).join('، ')} از نظر آماری تفاوت معنی‌داری با شاهد نداشتند.`;
+    }
+    return text.trim();
+  }
 
   const best = ph.groups[0];
   const worst = ph.groups[ph.groups.length - 1];

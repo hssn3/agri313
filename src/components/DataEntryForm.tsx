@@ -36,6 +36,9 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
   const [labelB, setLabelB] = useState(
     sample?.config.factors?.labelB ?? sample?.config.plots?.labelSub ?? ''
   );
+  const [facBaseDesign, setFacBaseDesign] = useState<'RCBD' | 'CRD'>(
+    sample?.config.factors?.baseDesign ?? 'RCBD'
+  );
   const [researchTitle, setResearchTitle] = useState(
     sample?.config.researchTitle ?? ''
   );
@@ -59,6 +62,7 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
       setFactorB(sample.config.factors.factorB);
       setLabelA(sample.config.factors.labelA || '');
       setLabelB(sample.config.factors.labelB || '');
+      setFacBaseDesign(sample.config.factors.baseDesign ?? 'RCBD');
     }
     if (sample.config.plots) {
       setFactorA(sample.config.plots.mainPlots);
@@ -75,14 +79,18 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const finalTraits = traits.length > 0 ? traits : ['Yield'];
+    const effectiveTreatments =
+      designType === DesignType.FACTORIAL || designType === DesignType.SPLIT_PLOT
+        ? factorA * factorB
+        : treatments;
     const cfg: ExperimentalConfig = {
-      treatments,
+      treatments: effectiveTreatments,
       replications: designType === DesignType.LSD ? treatments : replications,
       traits: finalTraits,
       researchTitle,
       researcherName,
       factors: (designType === DesignType.FACTORIAL)
-        ? { factorA, factorB, labelA: labelA || 'A', labelB: labelB || 'B' } : undefined,
+        ? { factorA, factorB, labelA: labelA || 'A', labelB: labelB || 'B', baseDesign: facBaseDesign } : undefined,
       plots: (designType === DesignType.SPLIT_PLOT)
         ? { mainPlots: factorA, subPlots: factorB, labelMain: labelA || 'Main', labelSub: labelB || 'Sub' } : undefined,
       bookReference: sample?.bookChapter,
@@ -184,6 +192,19 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
                   <input className="input" value={labelB} onChange={e => setLabelB(e.target.value)} placeholder="مثال: آبیاری" />
                 </div>
               </>
+            )}
+            {designType === DesignType.FACTORIAL && (
+              <div>
+                <label className="label">طرح پایه آزمایش فاکتوریل</label>
+                <select
+                  className="input"
+                  value={facBaseDesign}
+                  onChange={e => setFacBaseDesign(e.target.value as 'RCBD' | 'CRD')}
+                >
+                  <option value="RCBD">بلوک‌های کامل تصادفی (RCBD)</option>
+                  <option value="CRD">کاملاً تصادفی (CRD)</option>
+                </select>
+              </div>
             )}
             {designType !== DesignType.LSD && (
               <div>

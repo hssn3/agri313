@@ -241,6 +241,7 @@ const FACTORIAL_SAMPLE: SampleDataset = {
       factorB: 2,
       labelA: 'عامل نیتروژن (۰ و ۱۰۰ کیلوگرم در هکتار)',
       labelB: 'عمق شخم پاییزه (۱۵ و ۲۵ سانتی‌متر)',
+      baseDesign: 'CRD',
     },
     researchTitle: 'اثر متقابل سطوح نیتروژن و عمق شخم بر عملکرد چغندرقند',
     researcherName: 'پژوهشگر نمونه',

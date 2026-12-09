@@ -1,5 +1,5 @@
 /**
- * tests/api.test.mjs — تست یکپارچهٔ بک‌اند (Express) + سیستم فروش و توکن دانشجویی
+ * tests/api.test.mjs — تست یکپارچهٔ بک‌اند (Express) + سیستم دسترسی آزاد و تجاری توکن دانشجویی
  * اجرای درون‌پروسسی (بدون spawn فرزند و سازگار با محدودیت CloudLinux LVE)
  */
 import { test, before, after } from 'node:test';
@@ -15,7 +15,7 @@ process.env.NO_LISTEN = '1';
 process.env.BASE_PATH = '';
 process.env.DATA_DIR = TEST_DATA_DIR;
 process.env.ADMIN_TOKEN = 'TestAdminToken_313';
-process.env.JWT_SECRET = 'TestJwtSecret_313';
+process.env.JWT_SECRET = 'TestJwtSecret_SmartAgri_2026';
 
 const { default: app } = await import('../dist-server/index.js');
 
@@ -42,6 +42,13 @@ after(async () => {
 const post = (p, body, headers = {}) =>
   fetch(BASE + p, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+
+const patch = (p, body, headers = {}) =>
+  fetch(BASE + p, {
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
@@ -104,31 +111,60 @@ test('دانلود فایل نمونهٔ اکسل برای هر ۵ طرح', asyn
   }
 });
 
-test('خروجی اکسل از نتیجهٔ تحلیل', async () => {
+test('خروجی اکسل جامع از نتیجهٔ تحلیل (شامل ANOVA، PostHoc، برش اثر متقابل و منحنی پاسخ)', async () => {
   const payload = {
-    designTitle: 'CRD',
-    config: { treatments: 2, replications: 2, traits: ['Yield'] },
+    designTitle: 'Split-Plot',
+    config: { treatments: 6, replications: 3, traits: ['Yield', 'Height'] },
     analysisResult: {
-      traitStats: { Yield: { traitName: 'Yield', n: 4, mean: 11.5, variance: 2.33, stdDev: 1.53, cv: 13.3, skewness: 0, kurtosis: -1, min: 10, max: 13.5, swW: 0.9, swPValue: 0.4, isNormal: true } },
-      anovaResults: { Yield: { traitName: 'Yield', sources: [{ source: 'تیمار', df: 1, ss: 6.1, ms: 6.1, fCalc: 2.6, fTab05: 6.6, fTab01: 21.2, significance: 'ns', pValue: 0.25 }, { source: 'خطا', df: 2, ss: 4.7, ms: 2.35, fCalc: 0, fTab05: 0, fTab01: 0, significance: 'ns', pValue: 1 }] } },
-      postHocResults: { Yield: { traitName: 'Yield', method: 'DUNCAN', groups: [{ name: 'T2', mean: 12.75, letter: 'a' }, { name: 'T1', mean: 10.5, letter: 'a' }], isSignificant: false, mse: 2.35, dfE: 2 } },
-      correlationMatrix: { traits: ['Yield'], matrix: { Yield: { Yield: { r: 1, significance: 'ns', pValue: 1 } } } },
+      traitStats: {
+        Yield: { traitName: 'Yield', n: 18, mean: 15.56, variance: 20.14, stdDev: 4.49, cv: 28.8, skewness: 0, kurtosis: -1, min: 10, max: 24, swW: 0.94, swPValue: 0.35, isNormal: true },
+      },
+      anovaResults: {
+        Yield: {
+          traitName: 'Yield', cf: 4355.56, grandMean: 15.56, cv: 4.01, cvA: 5.46, cvB: 4.01,
+          splitPlotSE: [{ label: 'مقایسه A', formula: '√(2·MS_Ea/rb)', seDiff: 0.4907, lsd05: 1.3623, dfLabel: 'df_Ea = 4' }],
+          sources: [
+            { source: 'عامل اصلی A', df: 2, ss: 123.11, ms: 61.56, fCalc: 85.23, fTab05: 6.94, fTab01: 18.0, significance: '**', pValue: 0.0005, ems: 'σ_a² + rb·σ_A²' },
+            { source: 'خطای الف (Error a)', df: 4, ss: 2.89, ms: 0.722, fCalc: 0, fTab05: 0, fTab01: 0, significance: 'ns', pValue: 1, ems: 'σ_a²' },
+            { source: 'خطای ب (Error b)', df: 6, ss: 2.33, ms: 0.389, fCalc: 0, fTab05: 0, fTab01: 0, significance: 'ns', pValue: 1, ems: 'σ_b²' },
+          ],
+        },
+      },
+      postHocResults: {
+        Yield: { traitName: 'Yield', method: 'DUNCAN', criticalValue: 1.25, groups: [{ name: 'a2b2', mean: 23, letter: 'a' }, { name: 'a1b1', mean: 11, letter: 'b' }], isSignificant: true, mse: 0.389, dfE: 6 },
+      },
+      interactionSlices: {
+        Yield: [{ factorLevel: 'اثر B در A=1', df: 1, ss: 96, ms: 96, fCalc: 246.8, pValue: 0.00001, significance: '**' }],
+      },
+      correlationMatrix: { traits: ['Yield', 'Height'], matrix: { Yield: { Yield: { r: 1, significance: 'ns', pValue: 0 }, Height: { r: 0.85, significance: '**', pValue: 0.001 } }, Height: { Yield: { r: 0.85, significance: '**', pValue: 0.001 }, Height: { r: 1, significance: 'ns', pValue: 0 } } } },
+      regressionResults: [{ independentTrait: 'Yield', dependentTrait: 'Height', slope: 2.1, intercept: 10.5, rSquare: 0.72, equation: 'ŷ = 10.5 + 2.1x' }],
+      polynomialResponses: [{ independentTrait: 'Yield', dependentTrait: 'Height', a: 5, b: 3, c: -0.05, rSquare: 0.88, equation: 'ŷ = 5 + 3x - 0.05x²', optimalX: 30, optimalY: 50, optimalType: 'max' }],
     },
   };
   const r = await post('/api/export/excel', payload);
   const buf = Buffer.from(await r.arrayBuffer());
   assert.equal(r.status, 200);
   assert.equal(buf.slice(0, 2).toString('hex'), '504b');
+  assert.ok(buf.length > 5000, `حجم فایل اکسل جامع باید بیش از 5KB باشد: ${buf.length}`);
 });
 
-test('مدیریت کاربران: بدون توکن باید بسته باشد', async () => {
-  const r = await fetch(`${BASE}/api/admin/users`, { method: 'DELETE' });
-  assert.ok([401, 403, 503].includes(r.status), `DELETE /api/admin/users بدون توکن → ${r.status}`);
+test('مدیریت کاربران (حالت دسترسی آزاد): حذف بدون شناسه 400 JSON و دریافت آمار 200', async () => {
+  const delRes = await fetch(`${BASE}/api/admin/users`, { method: 'DELETE' });
+  assert.equal(delRes.status, 400);
+  const delJson = await delRes.json();
+  assert.equal(delJson.success, false);
+
+  const statsRes = await fetch(`${BASE}/api/admin/stats`);
+  assert.equal(statsRes.status, 200);
+  const statsJson = await statsRes.json();
+  assert.equal(statsJson.success, true);
+  assert.equal(statsJson.data.accessMode, 'open');
 });
 
 test('مسیر ناشناختهٔ API باید 404 JSON بدهد نه HTML', async () => {
   const r = await fetch(`${BASE}/api/does-not-exist`);
   assert.equal(r.status, 404);
+  assert.match(r.headers.get('content-type') || '', /application\/json/);
 });
 
 test('CORS: با credentials نباید * برگردد', async () => {
@@ -138,45 +174,58 @@ test('CORS: با credentials نباید * برگردد', async () => {
   assert.ok(!(acao === '*' && acac === 'true'));
 });
 
-test('سیستم تجاری توکن دانشجویی: ثبت‌نام، کسر توکن، تولید کد لایسنس توسط ادمین و شارژ', async () => {
-  const adminHdr = { Authorization: 'Bearer TestAdminToken_313' };
+test('چرخه کامل سیستم دسترسی آزاد و حالت تجاری توکن دانشجویی (ثبت‌نام، کسر توکن، کد لایسنس و شارژ)', async () => {
+  // ۰) در حالت پیش‌فرض (open)، مصرف تحلیل بدون ورود مجاز است
+  const openConsume = await post('/api/auth/consume', { action: 'analysis' });
+  assert.equal(openConsume.status, 200);
+  const openJson = await openConsume.json();
+  assert.equal(openJson.data.consumed, 0);
 
-  // ۱) بدون ورود، مصرف توکن در حالت token باید 401 برگرداند
+  // ۱) تغییر وضعیت به حالت token از طریق پنل مدیریت
+  const modeRes = await patch('/api/admin/settings', {
+    accessMode: 'token',
+    trialTokens: 3,
+    tokenCostAnalysis: 1,
+    tokenCostExcel: 1,
+  });
+  assert.equal(modeRes.status, 200);
+
+  // ۲) در حالت token بدون ورود، مصرف توکن باید 401 برگرداند
   const unauthRes = await post('/api/auth/consume', { action: 'analysis' });
   assert.equal(unauthRes.status, 401);
 
-  // ۲) ثبت‌نام دانشجو و دریافت ۳ توکن هدیه
+  // ۳) ثبت‌نام دانشجو و دریافت ۳ توکن هدیه
   const regRes = await post('/api/auth/register', {
     name: 'زهرا محمدی',
     email: 'zahra@ut.ac.ir',
-    password: 'pass1234',
+    password: 'StudentPass_2026',
   });
   const regJson = await regRes.json();
   assert.equal(regRes.status, 200);
   assert.equal(regJson.data.user.tokensRemaining, 3);
   const studentToken = regJson.data.token;
 
-  // ۳) مصرف ۱ توکن هنگام تحلیل داده شخصی
+  // ۴) مصرف ۱ توکن هنگام تحلیل داده شخصی
   const c1 = await post('/api/auth/consume', { action: 'analysis' }, { Authorization: `Bearer ${studentToken}` });
   const c1Json = await c1.json();
   assert.equal(c1.status, 200);
   assert.equal(c1Json.data.user.tokensRemaining, 2);
 
-  // ۴) تولید کد توکن ۱۵ تایی توسط مدیر
-  const vRes = await post('/api/admin/vouchers', { count: 1, tokens: 15, label: 'بسته تست' }, adminHdr);
+  // ۵) تولید کد توکن ۱۵ تایی توسط مدیر
+  const vRes = await post('/api/admin/vouchers', { count: 1, tokens: 15, label: 'بسته تست' });
   const vJson = await vRes.json();
   assert.equal(vRes.status, 200);
   const code = vJson.data[0].code;
   assert.ok(code.startsWith('AGRI-'));
 
-  // ۵) شارژ حساب دانشجو با کد لایسنس
+  // ۶) شارژ حساب دانشجو با کد لایسنس
   const rdm = await post('/api/auth/redeem', { code }, { Authorization: `Bearer ${studentToken}` });
   const rdmJson = await rdm.json();
   assert.equal(rdm.status, 200);
   assert.equal(rdmJson.data.user.tokensRemaining, 17);
 
-  // ۶) بررسی آمار پنل مدیریت
-  const stRes = await fetch(`${BASE}/api/admin/stats`, { headers: adminHdr });
+  // ۷) بررسی آمار پنل مدیریت
+  const stRes = await fetch(`${BASE}/api/admin/stats`);
   const stJson = await stRes.json();
   assert.equal(stJson.data.totalUsers, 1);
   assert.equal(stJson.data.totalTokensUsed, 1);

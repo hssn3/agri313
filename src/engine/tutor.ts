@@ -108,7 +108,9 @@ function designDf(design: DesignType, cfg: ExperimentalConfig): string {
     case 'CRD': return `تیمار: t−1 = ${t - 1} · خطا: N−t = ${t * r - t} · کل: N−1 = ${t * r - 1}`;
     case 'RCBD': return `تیمار: t−1 = ${t - 1} · بلوک: r−1 = ${r - 1} · خطا: (t−1)(r−1) = ${(t - 1) * (r - 1)}`;
     case 'LSD': return `تیمار/ردیف/ستون: t−1 = ${t - 1} · خطا: (t−1)(t−2) = ${(t - 1) * (t - 2)}`;
-    case 'FACTORIAL': return `A: a−1 = ${a - 1} · B: b−1 = ${b - 1} · A×B: (a−1)(b−1) = ${(a - 1) * (b - 1)} · خطا: (ab−1)(r−1) = ${(a * b - 1) * (r - 1)}`;
+    case 'FACTORIAL': return cfg.factors?.baseDesign === 'CRD'
+      ? `A: a−1 = ${a - 1} · B: b−1 = ${b - 1} · A×B: (a−1)(b−1) = ${(a - 1) * (b - 1)} · خطا (CRD): ab(r−1) = ${a * b * (r - 1)}`
+      : `تکرار: r−1 = ${r - 1} · A: a−1 = ${a - 1} · B: b−1 = ${b - 1} · A×B: (a−1)(b−1) = ${(a - 1) * (b - 1)} · خطا (RCBD): (ab−1)(r−1) = ${(a * b - 1) * (r - 1)}`;
     case 'SPLIT_PLOT': return `A: a−1 = ${a - 1} · خطای الف: (r−1)(a−1) = ${(r - 1) * (a - 1)} · B: b−1 = ${b - 1} · A×B: (a−1)(b−1) = ${(a - 1) * (b - 1)} · خطای ب: a(r−1)(b−1) = ${a * (r - 1) * (b - 1)}`;
     default: return '';
   }
@@ -128,6 +130,7 @@ function traitWarnings(stats: TraitStats, anova: AnovaResult | undefined, cfg: E
     const err = anova.sources.find(s => s.source.includes('خطا') && s.source.includes('ب'));
     const errRow = err ?? anova.sources.find(s => s.source.includes('خطا'));
     if (errRow && errRow.df < 6) out.push(`درجهٔ آزادی خطا ${errRow.df} است (کمتر از ۶)؛ آزمون F و مقایسهٔ میانگین‌ها قدرت کافی ندارند. افزایش تکرار توصیه می‌شود.`);
+    if (anova.splitPlotErrorNote) out.push(anova.splitPlotErrorNote);
   }
 
   const factors = cfg.factors ?? cfg.plots;
@@ -233,10 +236,21 @@ export function buildTutorReport(params: {
     if (!ph) return;
     compBlocks.push({ kind: 'text', title: `صفت ${t}`, text: `${METHOD_LABEL[method]} — ${ph.isSignificant ? 'اثر تیمار معنی‌دار بود، پس مقایسه انجام شد.' : 'اثر تیمار معنی‌دار نبود، پس مقایسه انجام نشد.'}` });
     if (ph.isSignificant && ph.groups.length) {
-      const top = ph.groups[0];
-      const groups = ph.groups.map(g => `${g.name} (${fmt(g.mean, 3)}) = ${g.letter.toUpperCase()}`).join(' · ');
-      compBlocks.push({ kind: 'result', text: groups });
-      compBlocks.push({ kind: 'interpret', text: `بالاترین میانگین: ${top.name} با ${fmt(top.mean)}. میانگین‌هایی که حرف مشترک دارند، در سطح ۵٪ تفاوت معنی‌دار ندارند؛ حرف مشترک یعنی «قابل جایگزینی از نظر آماری»، نه «برابر».` });
+      if (method === 'DUNNETT') {
+        const ctrl = ph.controlName || ph.groups.find(g => g.letter.includes('شاهد'))?.name || 'شاهد';
+        const summary = ph.groups.map(g =>
+          g.name === ctrl
+            ? `${g.name} (${fmt(g.mean, 3)}) [شاهد]`
+            : `${g.name} (${fmt(g.mean, 3)}، اختلاف ${(g.diffWithControl ?? 0) >= 0 ? '+' : ''}${fmt(g.diffWithControl ?? 0, 3)} → ${g.isDifferentFromControl ? 'معنی‌دار *' : 'مشابه شاهد ns'})`
+        ).join(' · ');
+        compBlocks.push({ kind: 'result', text: summary });
+        compBlocks.push({ kind: 'interpret', text: `مقدار بحرانی دانت (D) برابر ${ph.criticalValue != null ? fmt(ph.criticalValue, 4) : '—'} است؛ تیمارهایی که قدرمطلق اختلاف آن‌ها با شاهد (${ctrl}) از D بیشتر باشد، در سطح ۵٪ تفاوت معنی‌دار دارند.` });
+      } else {
+        const top = ph.groups[0];
+        const groups = ph.groups.map(g => `${g.name} (${fmt(g.mean, 3)}) = ${g.letter.toUpperCase()}`).join(' · ');
+        compBlocks.push({ kind: 'result', text: groups });
+        compBlocks.push({ kind: 'interpret', text: `بالاترین میانگین: ${top.name} با ${fmt(top.mean)}. میانگین‌هایی که حرف مشترک دارند، در سطح ۵٪ تفاوت معنی‌دار ندارند؛ حرف مشترک یعنی «قابل جایگزینی از نظر آماری»، نه «برابر».` });
+      }
       compBlocks.push({ kind: 'text', text: METHOD_NOTE[method] });
     }
   });

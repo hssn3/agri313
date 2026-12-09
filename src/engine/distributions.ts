@@ -98,7 +98,8 @@ export function fPValue(f: number, df1: number, df2: number): number {
  * F_crit(alpha, df1, df2): مقداری که P(F > x) = alpha
  */
 export function fCritical(alpha: number, df1: number, df2: number): number {
-  let lo = 0, hi = 1000;
+  let lo = 0, hi = 100;
+  while (1 - fCDF(hi, df1, df2) > alpha && hi < 1e9) hi *= 2;
   for (let i = 0; i < 100; i++) {
     const mid = (lo + hi) / 2;
     if (1 - fCDF(mid, df1, df2) > alpha) lo = mid;
@@ -120,7 +121,8 @@ export function tPValue2Tail(t: number, df: number): number {
 }
 
 export function tCritical(alpha: number, df: number): number {
-  let lo = 0, hi = 50;
+  let lo = 0, hi = 20;
+  while (tPValue2Tail(hi, df) > alpha && hi < 1e7) hi *= 2;
   for (let i = 0; i < 100; i++) {
     const mid = (lo + hi) / 2;
     if (tPValue2Tail(mid, df) > alpha) lo = mid;
@@ -238,7 +240,7 @@ function chiS(s: number, df: number): number {
 
 /** k ∫ φ(z)[Φ(z+qs) − Φ(z)]^{k−1} dz — انتگرال سیمپسون روی z */
 function rangeProb(q: number, s: number, k: number, steps: number): number {
-  const lo = -8, hi = 8, h = (hi - lo) / steps;
+  const lo = -6.5, hi = 6.5, h = (hi - lo) / steps;
   let sum = 0;
   for (let i = 0; i <= steps; i++) {
     const z = lo + i * h;
@@ -253,14 +255,16 @@ function rangeProb(q: number, s: number, k: number, steps: number): number {
 export function studentizedRangeCDF(q: number, k: number, v: number): number {
   if (!(q > 0)) return 0;
   if (k < 2) return 1;
-  if (!isFinite(v) || v > 1e6) return rangeProb(q, 1, k, 400);
-  const sMax = v <= 4 ? 14 : 9;
-  const steps = 300, h = sMax / steps;
+  if (!isFinite(v) || v > 1e6) return rangeProb(q, 1, k, 160);
+  const sLo = v >= 12 ? Math.max(0, 1 - 5.5 / Math.sqrt(2 * v)) : 0;
+  const sHi = v <= 2 ? 14 : v <= 5 ? 8 : Math.min(8, 1 + 6.5 / Math.sqrt(2 * v));
+  const steps = v <= 5 ? 120 : 80;
+  const h = (sHi - sLo) / steps;
   let sum = 0;
   for (let i = 0; i <= steps; i++) {
-    const s = i * h;
+    const s = sLo + i * h;
     const w = chiS(s, v);
-    const f = w > 1e-300 ? w * rangeProb(q, s, k, 240) : 0;
+    const f = w > 1e-12 ? w * rangeProb(q, s, k, 100) : 0;
     sum += i === 0 || i === steps ? f : i % 2 ? 4 * f : 2 * f;
   }
   return Math.min(1, Math.max(0, (sum * h) / 3));
@@ -275,15 +279,83 @@ const qCache = new Map<string, number>();
 export function qCritical(alpha: number, k: number, v: number): number {
   const kk = Math.max(2, Math.round(k));
   const vv = Math.max(1, v);
+  if (kk === 2) {
+    return Math.SQRT2 * tCritical(alpha, vv);
+  }
   const key = `${alpha.toFixed(6)}|${kk}|${vv}`;
   const hit = qCache.get(key);
   if (hit !== undefined) return hit;
-  let lo = 0, hi = 40;
-  for (let i = 0; i < 48; i++) {
+  let lo = 0, hi = 20;
+  while (studentizedRangeCDF(hi, kk, vv) < 1 - alpha && hi < 2000) hi *= 2;
+  for (let i = 0; i < 30 && (hi - lo) > 1e-5; i++) {
     const mid = (lo + hi) / 2;
     if (studentizedRangeCDF(mid, kk, vv) < 1 - alpha) lo = mid; else hi = mid;
   }
   const val = (lo + hi) / 2;
   qCache.set(key, val);
+  return val;
+}
+
+// ============================================================
+// توزیع دقیق دانت (Dunnett's t') — مقایسه m تیمار با شاهد (ρ = 0.5)
+// منطبق بر جداول ۱۰ و ۱۱ کتاب دکتر پیغمبری (ص ۳۹۰–۳۹۳)
+// دوطرفه: P(max |T_i| ≤ d) = ∫ f_S(s) ∫ φ(u) [Φ(u + √2·d·s) - Φ(u - √2·d·s)]^m du ds
+// یک‌طرفه: P(max T_i ≤ d) = ∫ f_S(s) ∫ φ(u) [Φ(u + √2·d·s)]^m du ds
+// ============================================================
+function dunnettInnerProb(d: number, s: number, m: number, twoSided: boolean, steps: number): number {
+  const lo = -6.5, hi = 6.5, h = (hi - lo) / steps;
+  const shift = Math.SQRT2 * d * s;
+  let sum = 0;
+  for (let i = 0; i <= steps; i++) {
+    const u = lo + i * h;
+    const p = twoSided
+      ? Math.max(0, normalCDF(u + shift) - normalCDF(u - shift))
+      : Math.max(0, normalCDF(u + shift));
+    const f = normalPDF(u) * (p > 0 ? Math.pow(p, m) : 0);
+    sum += i === 0 || i === steps ? f : i % 2 ? 4 * f : 2 * f;
+  }
+  return Math.min(1, Math.max(0, (sum * h) / 3));
+}
+
+export function dunnettCDF(d: number, m: number, v: number, twoSided = true): number {
+  if (!(d > 0)) return 0;
+  if (m < 1) return 1;
+  if (!isFinite(v) || v > 1e6) return dunnettInnerProb(d, 1, m, twoSided, 160);
+  const sLo = v >= 12 ? Math.max(0, 1 - 5.5 / Math.sqrt(2 * v)) : 0;
+  const sHi = v <= 2 ? 14 : v <= 5 ? 8 : Math.min(8, 1 + 6.5 / Math.sqrt(2 * v));
+  const steps = v <= 5 ? 110 : 72;
+  const h = (sHi - sLo) / steps;
+  let sum = 0;
+  for (let i = 0; i <= steps; i++) {
+    const s = sLo + i * h;
+    const w = chiS(s, v);
+    const f = w > 1e-12 ? w * dunnettInnerProb(d, s, m, twoSided, 96) : 0;
+    sum += i === 0 || i === steps ? f : i % 2 ? 4 * f : 2 * f;
+  }
+  return Math.min(1, Math.max(0, (sum * h) / 3));
+}
+
+const dunnettCache = new Map<string, number>();
+
+/**
+ * مقدار بحرانی دقیق دانت (t') برای مقایسه m تیمار در برابر شاهد با v درجه آزادی خطا
+ */
+export function dunnettCritical(alpha: number, m: number, v: number, twoSided = true): number {
+  const mm = Math.max(1, Math.round(m));
+  const vv = Math.max(1, v);
+  if (mm === 1) {
+    return twoSided ? tCritical(alpha, vv) : tCritical(alpha * 2, vv);
+  }
+  const key = `${alpha.toFixed(6)}|${mm}|${vv}|${twoSided ? 2 : 1}`;
+  const hit = dunnettCache.get(key);
+  if (hit !== undefined) return hit;
+  let lo = 0, hi = 16;
+  while (dunnettCDF(hi, mm, vv, twoSided) < 1 - alpha && hi < 2000) hi *= 2;
+  for (let i = 0; i < 30 && (hi - lo) > 1e-5; i++) {
+    const mid = (lo + hi) / 2;
+    if (dunnettCDF(mid, mm, vv, twoSided) < 1 - alpha) lo = mid; else hi = mid;
+  }
+  const val = (lo + hi) / 2;
+  dunnettCache.set(key, val);
   return val;
 }

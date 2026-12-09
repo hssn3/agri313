@@ -139,14 +139,18 @@ export const MeanComparisonTable: React.FC<Props> = ({ results }) => {
                   </tbody>
                 </table>
 
-                {/* مقادیر بحرانی LSR یا d */}
+                {/* مقادیر بحرانی LSR یا SNK */}
                 {ph.lsrTable && (
                   <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-900/50 text-xs text-blue-900 dark:text-blue-200">
-                    <div className="font-bold mb-1.5">📊 مقادیر بحرانی دانکن (Least Significant Ranges - LSR):</div>
+                    <div className="font-bold mb-1.5">
+                      {ph.method === 'SNK'
+                        ? '📊 مقادیر بحرانی دامنه‌ای آزمون SNK (Student-Newman-Keuls):'
+                        : '📊 مقادیر بحرانی دانکن (Least Significant Ranges - LSR):'}
+                    </div>
                     <div className="flex flex-wrap gap-3 font-mono">
                       {Object.entries(ph.lsrTable).map(([span, val]) => (
                         <span key={span} className="bg-white dark:bg-slate-900 px-2.5 py-1 rounded-md border border-blue-200 dark:border-blue-800">
-                          دامنه p={span} (LSR): <strong className="text-blue-600 dark:text-blue-400">{val}</strong>
+                          دامنه p={span} ({ph.method === 'SNK' ? 'SNK' : 'LSR'}): <strong className="text-blue-600 dark:text-blue-400">{val}</strong>
                         </span>
                       ))}
                     </div>

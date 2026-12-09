@@ -110,6 +110,14 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
               </div>
             )}
 
+            {/* هشدار علمی بزرگ‌تر بودن خطای کرت فرعی از کرت اصلی (Split-Plot) */}
+            {res.splitPlotErrorNote && (
+              <div className="px-5 py-2.5 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-800 text-xs text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2 flex-wrap">
+                <span>⚠️ {res.splitPlotErrorNote}</span>
+                <BookRefLink label="بخش ۱۱-۵: تفکیک RB از خطای ب" page={317} />
+              </div>
+            )}
+
             {/* دکمهٔ باز کردن فرمول‌ها و جای‌گذاری عددی */}
             {res.formulaSteps && res.formulaSteps.length > 0 && (
               <div className="px-5 py-2 bg-indigo-50/70 dark:bg-indigo-950/30 border-b border-indigo-100 dark:border-indigo-900/50 flex items-center justify-between">

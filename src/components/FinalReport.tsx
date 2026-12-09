@@ -125,9 +125,20 @@ export const FinalReport: React.FC<Props> = ({
               const a = result.anovaResults[trait];
               const ph = result.postHocResults[trait];
               const s = result.traitStats[trait];
-              const treatSrc = a?.sources.find(src => src.source.includes('تیمار') || src.source.includes('Treatment') || src.source.includes('فاکتور اصلی'));
-              const sig = treatSrc?.significance || 'ns';
+              const effectSources = (a?.sources ?? []).filter(src =>
+                !src.source.includes('کل') && !src.source.toLowerCase().includes('total') &&
+                !src.source.includes('خطا') && !src.source.toLowerCase().includes('error') &&
+                !src.source.includes('تکرار') && !src.source.toLowerCase().includes('rep') &&
+                !src.source.includes('بلوک') && !src.source.toLowerCase().includes('block') &&
+                !src.source.includes('ردیف') && !src.source.includes('ستون')
+              );
+              const sig = effectSources.some(src => src.significance === '**')
+                ? '**'
+                : effectSources.some(src => src.significance === '*')
+                  ? '*'
+                  : 'ns';
               const best = ph?.groups[0];
+              const expCv = a?.cv ?? s?.cv;
               return (
                 <tr key={trait} className={`border-b border-slate-100 dark:border-slate-800 ${i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800/50'}`}>
                   <td className="px-3 py-2 font-bold text-slate-800 dark:text-white">{trait}</td>
@@ -136,7 +147,7 @@ export const FinalReport: React.FC<Props> = ({
                   </td>
                   <td className="px-3 py-2 text-center font-bold">{best?.name || '-'}</td>
                   <td className="px-3 py-2 text-center font-mono">{best?.mean.toFixed(4) || '-'}</td>
-                  <td className="px-3 py-2 text-center font-mono text-slate-500">{s?.cv.toFixed(2) || '-'}%</td>
+                  <td className="px-3 py-2 text-center font-mono text-slate-500">{expCv != null ? expCv.toFixed(2) : '-'}%</td>
                 </tr>
               );
             })}

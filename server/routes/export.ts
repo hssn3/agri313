@@ -58,21 +58,39 @@ router.post('/excel', async (req: Request, res: Response) => {
       { header: 'df', key: 'df', width: 6 },
       { header: 'SS', key: 'ss', width: 14 },
       { header: 'MS', key: 'ms', width: 14 },
+      { header: 'امید ریاضی (EMS)', key: 'ems', width: 20 },
       { header: 'F محاسبه', key: 'fc', width: 12 },
       { header: 'F جدول 5%', key: 'f05', width: 12 },
       { header: 'F جدول 1%', key: 'f01', width: 12 },
+      { header: 'p-value', key: 'pv', width: 12 },
       { header: 'معنی‌داری', key: 'sig', width: 12 },
     ];
     styleHeader(ws2);
 
     Object.values(analysisResult.anovaResults || {}).forEach((a: any) => {
       a.sources.forEach((s: any) => {
+        const isEff = s.fCalc > 0;
         ws2.addRow({
           trait: a.traitName, source: s.source, df: s.df,
-          ss: round4(s.ss), ms: round4(s.ms), fc: round4(s.fCalc),
-          f05: round4(s.fTab05), f01: round4(s.fTab01), sig: s.significance,
+          ss: round4(s.ss), ms: s.ms > 0 ? round4(s.ms) : '',
+          ems: s.ems || '',
+          fc: isEff ? round4(s.fCalc) : '',
+          f05: s.fTab05 > 0 ? round4(s.fTab05) : '',
+          f01: s.fTab01 > 0 ? round4(s.fTab01) : '',
+          pv: isEff ? (s.pValue < 0.0001 ? '<0.0001' : round4(s.pValue)) : '',
+          sig: isEff ? s.significance : '',
         });
       });
+      const metaParts: string[] = [];
+      if (a.cf != null) metaParts.push(`CF=${round4(a.cf)}`);
+      if (a.grandMean != null) metaParts.push(`میانگین کل=${round4(a.grandMean)}`);
+      if (a.cv != null) metaParts.push(`CV=${round2(a.cv)}%`);
+      if (a.cvA != null && a.cvB != null) metaParts.push(`CV(a)=${round2(a.cvA)}% | CV(b)=${round2(a.cvB)}%`);
+      if (a.relativeEfficiency != null) metaParts.push(`RE=${round2(a.relativeEfficiency)}%`);
+      if (a.missingPlot) metaParts.push(`برآورد داده گمشده=${a.missingPlot.estimatedValue}`);
+      if (metaParts.length) {
+        ws2.addRow({ trait: a.traitName, source: metaParts.join('  |  ') });
+      }
       ws2.addRow({});
     });
 
@@ -81,25 +99,77 @@ router.post('/excel', async (req: Request, res: Response) => {
     ws3.views = [{ rightToLeft: true }];
     ws3.columns = [
       { header: 'صفت', key: 'trait', width: 20 },
-      { header: 'تیمار', key: 'name', width: 18 },
+      { header: 'روش آزمون', key: 'method', width: 14 },
+      { header: 'تیمار', key: 'name', width: 20 },
       { header: 'میانگین', key: 'mean', width: 14 },
-      { header: 'گروه‌بندی', key: 'letter', width: 12 },
+      { header: 'گروه‌بندی / وضعیت', key: 'letter', width: 16 },
+      { header: 'مقدار بحرانی / اختلاف با شاهد', key: 'crit', width: 24 },
     ];
     styleHeader(ws3);
 
     Object.values(analysisResult.postHocResults || {}).forEach((ph: any) => {
       ph.groups.forEach((g: any) => {
-        ws3.addRow({ trait: ph.traitName, name: g.name, mean: round4(g.mean), letter: g.letter.toUpperCase() });
+        ws3.addRow({
+          trait: ph.traitName,
+          method: ph.method,
+          name: g.name,
+          mean: round4(g.mean),
+          letter: ph.method === 'DUNNETT' ? g.letter : g.letter.toUpperCase(),
+          crit: ph.method === 'DUNNETT'
+            ? (g.diffWithControl != null ? round4(g.diffWithControl) : '')
+            : (ph.criticalValue != null ? round4(ph.criticalValue) : ''),
+        });
       });
       ws3.addRow({});
     });
 
-    // ── Sheet 4: همبستگی ──────────────────────────────────
+    // ── Sheet 4: برش اثر متقابل و خطاهای استاندارد کرت خردشده ──
+    const hasSlices = analysisResult.interactionSlices && Object.keys(analysisResult.interactionSlices).length > 0;
+    const hasSpSE = Object.values(analysisResult.anovaResults || {}).some((a: any) => a.splitPlotSE?.length);
+    if (hasSlices || hasSpSE) {
+      const wsExtra = wb.addWorksheet('اثرات ساده و خطاهای استاندارد');
+      wsExtra.views = [{ rightToLeft: true }];
+      wsExtra.columns = [
+        { header: 'صفت', key: 'trait', width: 18 },
+        { header: 'شرح / سطح برش', key: 'label', width: 38 },
+        { header: 'df / فرمول', key: 'df', width: 24 },
+        { header: 'SS / S_d̄', key: 'v1', width: 14 },
+        { header: 'MS / LSD 5%', key: 'v2', width: 14 },
+        { header: 'F محاسبه', key: 'fc', width: 12 },
+        { header: 'p-value', key: 'pv', width: 12 },
+        { header: 'معنی‌داری', key: 'sig', width: 10 },
+      ];
+      styleHeader(wsExtra);
+      if (hasSlices) {
+        Object.entries(analysisResult.interactionSlices).forEach(([trait, slices]: [string, any]) => {
+          (slices || []).forEach((sl: any) => {
+            wsExtra.addRow({
+              trait, label: sl.factorLevel, df: sl.df,
+              v1: round4(sl.ss), v2: round4(sl.ms), fc: round4(sl.fCalc),
+              pv: sl.pValue < 0.0001 ? '<0.0001' : round4(sl.pValue), sig: sl.significance,
+            });
+          });
+        });
+      }
+      if (hasSpSE) {
+        wsExtra.addRow({});
+        Object.values(analysisResult.anovaResults || {}).forEach((a: any) => {
+          (a.splitPlotSE || []).forEach((se: any) => {
+            wsExtra.addRow({
+              trait: a.traitName, label: se.label, df: `${se.formula} (${se.dfLabel})`,
+              v1: round4(se.seDiff), v2: round4(se.lsd05),
+            });
+          });
+        });
+      }
+    }
+
+    // ── Sheet 5: همبستگی و رگرسیون ────────────────────────
     if (analysisResult.correlationMatrix) {
-      const ws4 = wb.addWorksheet('ماتریس همبستگی');
+      const ws4 = wb.addWorksheet('همبستگی و رگرسیون');
       ws4.views = [{ rightToLeft: true }];
       const traits = analysisResult.correlationMatrix.traits as string[];
-      ws4.addRow(['', ...traits]);
+      ws4.addRow(['ماتریس همبستگی پیرسون', ...traits]);
       traits.forEach((t1: string) => {
         const row: (string | number)[] = [t1];
         traits.forEach((t2: string) => {
@@ -108,6 +178,20 @@ router.post('/excel', async (req: Request, res: Response) => {
         });
         ws4.addRow(row);
       });
+      if (analysisResult.regressionResults?.length) {
+        ws4.addRow([]);
+        ws4.addRow(['مدل رگرسیون خطی', 'معادله', 'R²', 'شیب', 'عرض از مبدأ']);
+        analysisResult.regressionResults.forEach((rg: any) => {
+          ws4.addRow([`${rg.independentTrait} → ${rg.dependentTrait}`, rg.equation, round4(rg.rSquare), round4(rg.slope), round4(rg.intercept)]);
+        });
+      }
+      if (analysisResult.polynomialResponses?.length) {
+        ws4.addRow([]);
+        ws4.addRow(['منحنی پاسخ درجه دوم', 'معادله', 'R²', 'نقطه بهینه X*', 'مقدار بهینه Y*']);
+        analysisResult.polynomialResponses.forEach((p: any) => {
+          ws4.addRow([`${p.independentTrait} → ${p.dependentTrait}`, p.equation, round4(p.rSquare), p.optimalX ?? '-', p.optimalY ?? '-']);
+        });
+      }
     }
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
