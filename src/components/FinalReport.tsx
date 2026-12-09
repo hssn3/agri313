@@ -31,6 +31,7 @@ export const FinalReport: React.FC<Props> = ({
         traitStats: result.traitStats,
         anovaResults: result.anovaResults,
         postHocResults: result.postHocResults,
+        bartlettResults: result.bartlettResults,
         correlationMatrix: result.correlationMatrix,
         regressionResults: result.regressionResults,
       });

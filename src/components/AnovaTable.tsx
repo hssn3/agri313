@@ -85,6 +85,11 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
                     RE(CRD): {res.relativeEfficiencyCrd.toFixed(1)}%
                   </span>
                 )}
+                {res.subsampling && (
+                  <span className="px-2.5 py-1 bg-indigo-50 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200 rounded-lg border border-indigo-200 font-mono font-bold" title="طرح چندمشاهدهای (نمونه‌برداری درون واحد آزمایشی)">
+                    چندمشاهدهای (s={res.subsampling.samplesPerUnit})
+                  </span>
+                )}
               </div>
             </div>
 
@@ -207,6 +212,49 @@ export const AnovaTable: React.FC<Props> = ({ results }) => {
                 </tbody>
               </table>
             </div>
+
+            {/* جدول خلاصه تجزیه چندمشاهدهای (Subsampling — بخش ۳-۹ و ۴-۷ کتاب) */}
+            {res.subsampling && (
+              <div className="p-4 bg-indigo-50/40 dark:bg-indigo-950/20 border-t border-indigo-200/70 dark:border-indigo-900/50 space-y-2 text-xs">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h4 className="font-black text-indigo-900 dark:text-indigo-200">
+                    🔬 خلاصه تجزیه چندمشاهدهای (نمونه‌برداری درون واحد آزمایشی — Subsampling)
+                  </h4>
+                  <BookRefLink label="بخش ۳-۹ و ۴-۸: تجزیه داده‌های چندمشاهدهای" page={47} />
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 font-mono">
+                  <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">
+                    <div className="text-[10px] text-slate-400 font-sans">واحدهای آزمایشی</div>
+                    <div className="font-black text-slate-800 dark:text-white">{res.subsampling.experimentalUnits} (s={res.subsampling.samplesPerUnit})</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">
+                    <div className="text-[10px] text-slate-400 font-sans">SS واحدها (SS_EU)</div>
+                    <div className="font-black text-slate-800 dark:text-white">{res.subsampling.ssEU.toFixed(3)} (df={res.subsampling.dfEU})</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">
+                    <div className="text-[10px] text-slate-400 font-sans">MS خطای آزمایشی</div>
+                    <div className="font-black text-indigo-700 dark:text-indigo-300">{res.subsampling.msExperimentalError.toFixed(4)}</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">
+                    <div className="text-[10px] text-slate-400 font-sans">MS نمونه‌برداری</div>
+                    <div className="font-black text-slate-700 dark:text-slate-300">{res.subsampling.msSamplingError.toFixed(4)}</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">
+                    <div className="text-[10px] text-slate-400 font-sans">S_X̄ (میانگین)</div>
+                    <div className="font-black text-emerald-700 dark:text-emerald-300">{res.subsampling.seMean.toFixed(4)}</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-indigo-100 dark:border-indigo-900/40 text-center">
+                    <div className="text-[10px] text-slate-400 font-sans">S_d̄ (تفاضل)</div>
+                    <div className="font-black text-emerald-700 dark:text-emerald-300">{res.subsampling.seDiff.toFixed(4)}</div>
+                  </div>
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                  آزمون اثر تیمارها و مقایسه میانگین‌ها بر مبنای <strong>خطای آزمایشی (بین واحدها، MS_E)</strong> انجام شده است. نسبت{' '}
+                  <span className="font-mono font-bold">F_E = MS_E / MS_ES = {res.subsampling.fExperimentalError.toFixed(2)}</span>{' '}
+                  میزان تنوع بین واحدهای آزمایشی نسبت به خطای نمونه‌برداری درون واحدها را نشان می‌دهد.
+                </p>
+              </div>
+            )}
 
             {/* جدول ۴ خطای استاندارد مقایسه میانگین در طرح کرت‌های خردشده (Split-Plot) */}
             {res.splitPlotSE && res.splitPlotSE.length > 0 && (

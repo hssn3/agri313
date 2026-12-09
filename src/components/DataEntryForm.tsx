@@ -20,6 +20,9 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
   const [replications, setReplications] = useState(
     sample?.config.replications ?? 3
   );
+  const [samplesPerUnit, setSamplesPerUnit] = useState(
+    sample?.config.samplesPerUnit ?? 1
+  );
   const [traitInput, setTraitInput] = useState('');
   const [traits, setTraits] = useState<string[]>(
     sample?.config.traits ?? ['Yield']
@@ -56,6 +59,7 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
     if (!sample) return;
     setTreatments(sample.config.treatments);
     setReplications(sample.config.replications);
+    setSamplesPerUnit(sample.config.samplesPerUnit ?? 1);
     setTraits(sample.config.traits);
     if (sample.config.factors) {
       setFactorA(sample.config.factors.factorA);
@@ -86,6 +90,7 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
     const cfg: ExperimentalConfig = {
       treatments: effectiveTreatments,
       replications: designType === DesignType.LSD ? treatments : replications,
+      samplesPerUnit: !isFactorial && samplesPerUnit > 1 ? samplesPerUnit : undefined,
       traits: finalTraits,
       researchTitle,
       researcherName,
@@ -211,6 +216,24 @@ export const DataEntryForm: React.FC<Props> = ({ designType, onBack, onSubmit })
                 <label className="label">تعداد تکرار یا بلوک (r)</label>
                 <input type="number" className="input" min={2} max={20}
                   value={replications} onChange={e => setReplications(+e.target.value)} />
+              </div>
+            )}
+            {!isFactorial && (
+              <div>
+                <label className="label">نمونه فرعی در هر واحد آزمایشی (s)</label>
+                <input
+                  type="number"
+                  className="input"
+                  min={1}
+                  max={10}
+                  value={samplesPerUnit}
+                  onChange={e => setSamplesPerUnit(Math.max(1, Math.min(10, +e.target.value || 1)))}
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  {samplesPerUnit > 1
+                    ? `تجزیه چندمشاهدهای (Subsampling) با ${samplesPerUnit} نمونه فرعی و تفکیک خطای نمونه‌برداری فعال می‌شود.`
+                    : '۱ = طرح استاندارد تک‌مشاهدهای (برای نمونه‌برداری درون کرت، عدد ۲ یا بیشتر بزنید)'}
+                </p>
               </div>
             )}
           </div>

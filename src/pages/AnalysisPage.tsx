@@ -62,6 +62,10 @@ export const AnalysisPage: React.FC<Props> = ({
   const [activeTab, setActiveTab] = useState<Tab>(result ? 'anova' : 'descriptive');
 
   const descriptiveStats = StatsEngine.calculateStats(currentData, config.traits);
+  const liveBartlett = React.useMemo(
+    () => StatsEngine.bartlettTest(currentData, config.traits, designType, config),
+    [currentData, config, designType],
+  );
   const tutorReport = React.useMemo(
     () => (result ? buildTutorReport({ designType, config, result, method, showBookRef }) : null),
     [result, designType, config, method, showBookRef],
@@ -144,7 +148,7 @@ export const AnalysisPage: React.FC<Props> = ({
       {/* Content */}
       <div>
         {activeTab === 'descriptive' && (
-          <DescriptiveStats stats={descriptiveStats} onTransform={handleTransform} />
+          <DescriptiveStats stats={descriptiveStats} bartlett={liveBartlett} onTransform={handleTransform} />
         )}
         {activeTab === 'anova' && result && (
           <AnovaTable results={result.anovaResults} />

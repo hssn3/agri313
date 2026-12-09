@@ -30,6 +30,10 @@ export function runLocalAnalysis(params: {
     }
   });
 
+  // آزمون همگنی واریانس بارتلت (Bartlett's Test)
+  const bartlettMap = StatsEngine.bartlettTest(data, traits, designType, config);
+  const bartlettResults = Object.keys(bartlettMap).length > 0 ? bartlettMap : undefined;
+
   // برش اثر متقابل (اثرات ساده) برای آزمایش‌های فاکتوریل و کرت‌های خردشده
   let interactionSlices: AnalysisResult['interactionSlices'];
   if (designType === 'FACTORIAL' || designType === 'SPLIT_PLOT') {
@@ -66,6 +70,7 @@ export function runLocalAnalysis(params: {
     traitStats,
     anovaResults,
     postHocResults,
+    bartlettResults,
     correlationMatrix,
     regressionResults,
     polynomialResponses,

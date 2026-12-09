@@ -9,12 +9,14 @@ import { StatsEngine } from '../src/engine/statsEngine.js';
 import { runLocalAnalysis } from '../src/services/localEngine.js';
 import { buildTutorReport } from '../src/engine/tutor.js';
 import { generateFullReport, interpretAnova, interpretPostHoc } from '../src/engine/interpreter.js';
-import { dunnettCritical, fCritical, tCritical } from '../src/engine/distributions.js';
+import { dunnettCritical, fCritical, tCritical, chiSquareCritical, chiSquarePValue } from '../src/engine/distributions.js';
 import { DesignType } from '../src/types/index.js';
 import {
   SAMPLE_DATA,
   CRD_UNBALANCED_SAMPLE,
+  CRD_SUBSAMPLING_SAMPLE,
   RCBD_MISSING_SAMPLE,
+  RCBD_SUBSAMPLING_SAMPLE,
 } from '../src/services/sampleData.js';
 
 const close = (a: number, b: number, tol = 0.05) => Math.abs(a - b) <= tol;
@@ -360,4 +362,189 @@ test('تبدیل داده‌های بخش ۶ کتاب: جذری، لگاریتم
   const recRes = StatsEngine.transformData(rows, 'Count', 'reciprocal');
   assert.equal(parseFloat(recRes[0].values.Count), 0, 'معکوس صفر نباید Infinity بدهد');
   assert.ok(close(parseFloat(recRes[1].values.Count), 0.25, 1e-4));
+});
+
+// ================================================================
+// ۹) توزیع کای‌دو (جدول ۲ کتاب ص ۳۶۵–۳۶۶) و آزمون همگنی واریانس بارتلت (Bartlett)
+// ================================================================
+test('توزیع χ² (جدول ۲ کتاب ص ۳۶۵–۳۶۶) و آزمون همگنی واریانس بارتلت (همگن، ناهمگن و واریانس صفر)', () => {
+  // تطابق جدول ۲ پیوست کتاب (ص ۳۶۶)
+  assert.ok(close(chiSquareCritical(0.05, 1), 3.841, 0.01));
+  assert.ok(close(chiSquareCritical(0.05, 3), 7.815, 0.01));
+  assert.ok(close(chiSquareCritical(0.05, 5), 11.070, 0.01));
+  assert.ok(close(chiSquareCritical(0.01, 5), 15.086, 0.01));
+  assert.ok(close(chiSquareCritical(0.05, 10), 18.307, 0.01));
+  assert.ok(close(chiSquarePValue(7.815, 3), 0.05, 0.002));
+
+  // الف) واریانس‌های همگن (باید ns باشد)
+  const homo = StatsEngine.bartlettTestFromVariances('Yield', [
+    { name: 'T1', variance: 4.2, df: 5 },
+    { name: 'T2', variance: 5.1, df: 5 },
+    { name: 'T3', variance: 3.8, df: 5 },
+    { name: 'T4', variance: 4.9, df: 5 },
+  ]);
+  assert.ok(homo && homo.isHomogeneous, `واریانس‌های نزدیک باید همگن تشخیص داده شوند (p=${homo?.pValue})`);
+  assert.equal(homo!.df, 3);
+  assert.equal(homo!.significance, 'ns');
+
+  // ب) واریانس‌های شدیداً ناهمگن (مثال باکتری شیر ص ۱۶۸: مقادیر با دامنه نمایی)
+  const hetero = StatsEngine.bartlettTestFromVariances('Bacteria', [
+    { name: 'زمان ۰', variance: 2.0, df: 5 },
+    { name: '۲۴ ساعت', variance: 25.0, df: 5 },
+    { name: '۴۸ ساعت', variance: 400.0, df: 5 },
+  ]);
+  assert.ok(hetero && !hetero.isHomogeneous, 'واریانس‌های ۲، ۲۵ و ۴۰۰ باید ناهمگن باشند');
+  assert.equal(hetero!.significance, '**');
+  assert.ok(hetero!.pValue < 0.01);
+
+  // ج) ادغام با runLocalAnalysis روی مثال ۱-۳ کتاب (CRD همگن) و CRD نامتعادل (رقم B دارای واریانس صفر)
+  const crdRes = runLocalAnalysis({
+    data: SAMPLE_DATA.CRD.data,
+    traits: ['Yield'],
+    designType: DesignType.CRD,
+    config: SAMPLE_DATA.CRD.config,
+    method: 'DUNCAN',
+  });
+  assert.ok(crdRes.bartlettResults?.Yield, 'خروجی تحلیل باید نتیجه بارتلت را داشته باشد');
+  assert.equal(crdRes.bartlettResults!.Yield.df, 3);
+  assert.equal(crdRes.bartlettResults!.Yield.isHomogeneous, true);
+
+  const unbRes = runLocalAnalysis({
+    data: CRD_UNBALANCED_SAMPLE.data,
+    traits: ['OilPct'],
+    designType: DesignType.CRD,
+    config: CRD_UNBALANCED_SAMPLE.config,
+    method: 'DUNCAN',
+  });
+  assert.ok(unbRes.bartlettResults?.OilPct?.hasZeroVariance, 'واریانس صفر در رقم B (۲،۲،۲) باید ایمن مدیریت شود');
+});
+
+// ================================================================
+// ۱۰) تجزیه چندمشاهدهای (Subsampling) — مثال ۳-۳ (CRD ص ۴۷) و تمرین ۱۲-۴ (RCBD ص ۱۱۰) و مربع لاتین
+// ================================================================
+test('پروژه نمونه عملی ۷ (CRD چندمشاهدهای — مثال ۳-۳ مایه پنیر ص ۴۷–۴۸ کتاب)', () => {
+  const s = CRD_SUBSAMPLING_SAMPLE;
+  const full = runLocalAnalysis({
+    data: s.data,
+    traits: ['Score'],
+    designType: DesignType.CRD,
+    config: s.config,
+    method: 'LSD',
+  });
+  const anova = full.anovaResults.Score;
+  assert.ok(anova.subsampling, 'باید subsampling فعال شود');
+  assert.ok(close(anova.cf!, 280.3333, 0.05), `CF=${anova.cf} (جدول ۹-۳: 280.33)`);
+
+  const tr = rowBy(anova, 'تیمار');
+  const er = rowBy(anova, 'خطای آزمایشی');
+  const es = rowBy(anova, 'نمونه‌برداری');
+  const tot = rowBy(anova, 'کل');
+
+  assert.equal(tr.df, 2);
+  assert.equal(er.df, 3);
+  assert.equal(es.df, 6);
+  assert.equal(tot.df, 11);
+
+  assert.ok(close(tr.ss, 41.1667, 0.05), `SS_t=${tr.ss} (کتاب: 41.17)`);
+  assert.ok(close(anova.subsampling!.ssEU, 45.6667, 0.05), `SS_EU=${anova.subsampling!.ssEU} (کتاب: 45.67)`);
+  assert.ok(close(er.ss, 4.50, 0.02), `SS_E=${er.ss} (کتاب: 4.50)`);
+  assert.ok(close(es.ss, 2.00, 0.02), `SS_ES=${es.ss} (کتاب: 2.00)`);
+  assert.ok(close(tot.ss, 47.6667, 0.05), `SS_T=${tot.ss} (کتاب: 47.67)`);
+
+  assert.ok(close(tr.fCalc, 13.722, 0.05), `F_t=${tr.fCalc} (کتاب: 13.73*)`);
+  assert.equal(tr.significance, '*');
+  assert.ok(close(er.fCalc, 4.50, 0.05), `F_E=${er.fCalc} (کتاب: 4.55ns)`);
+  assert.equal(er.significance, 'ns');
+
+  // انحراف معیارهای ص ۴۸ کتاب: S_d̄ = 0.866 (~0.87) و S_X̄ = 0.612 (~0.61)
+  assert.ok(close(anova.subsampling!.seDiff, 0.866, 0.01));
+  assert.ok(close(anova.subsampling!.seMean, 0.6124, 0.01));
+
+  // مقایسه میانگین باید از خطای آزمایشی (MS_E=1.50, df=3) استفاده کند، نه خطای نمونه‌برداری (0.33, df=6)!
+  const ph = full.postHocResults.Score;
+  assert.ok(close(ph.mse, 1.50, 0.01), `PostHoc MSE=${ph.mse} باید MS_E=1.50 باشد`);
+  assert.equal(ph.dfE, 3, `PostHoc dfE=${ph.dfE} باید df_E=3 باشد`);
+  assert.ok(full.softwareCode?.sasCode.includes('TEST H=trt E=rep(trt);'), 'کد SAS چندمشاهدهای CRD باید TEST با خطای واحد داشته باشد');
+});
+
+test('پروژه نمونه عملی ۸ (RCBD چندمشاهدهای — تمرین ۱۲-۴ جیره بره ص ۱۱۰ کتاب + مربع لاتین چندمشاهدهای)', () => {
+  // الف) تمرین ۱۲-۴ کتاب: ۴ جیره × ۳ بلوک × ۳ بره = ۳۶ مشاهده
+  const s = RCBD_SUBSAMPLING_SAMPLE;
+  const full = runLocalAnalysis({
+    data: s.data,
+    traits: ['WeightGain'],
+    designType: DesignType.RCBD,
+    config: s.config,
+    method: 'DUNCAN',
+  });
+  const anova = full.anovaResults.WeightGain;
+  assert.ok(anova.subsampling, 'RCBD چندمشاهدهای باید subsampling را فعال کند');
+
+  const bl = rowBy(anova, 'بلوک');
+  const tr = rowBy(anova, 'تیمار');
+  const er = rowBy(anova, 'خطای آزمایشی');
+  const es = rowBy(anova, 'نمونه‌برداری');
+  const tot = rowBy(anova, 'کل');
+
+  assert.equal(bl.df, 2);
+  assert.equal(tr.df, 3);
+  assert.equal(er.df, 6);
+  assert.equal(es.df, 24);
+  assert.equal(tot.df, 35);
+
+  // بستار دقیق SS
+  const sumParts = bl.ss + tr.ss + er.ss + es.ss;
+  assert.ok(close(sumParts, tot.ss, 1e-3), `بستار SS در RCBD چندمشاهدهای: ${sumParts} ≠ ${tot.ss}`);
+  assert.equal(tr.significance, '**', 'تفاوت بین جیره‌ها باید در سطح ۱٪ معنی‌دار باشد');
+
+  // مقایسه میانگین از MS_E (df=6) نه MS_ES (df=24)
+  assert.equal(full.postHocResults.WeightGain.dfE, 6);
+  assert.ok(close(full.postHocResults.WeightGain.mse, er.ms, 1e-3));
+  assert.ok(full.softwareCode?.sasCode.includes('DATA BLOCKOBS;'), 'کد SAS باید قالب BLOCKOBS کتاب را تولید کند');
+
+  // گزارش نهایی و آموزشی بدون NaN
+  const report = generateFullReport({
+    designType: DesignType.RCBD,
+    designTitle: 'طرح بلوک‌های کامل تصادفی',
+    config: s.config,
+    traitStats: full.traitStats,
+    anovaResults: full.anovaResults,
+    postHocResults: full.postHocResults,
+    bartlettResults: full.bartlettResults,
+  });
+  assert.ok(report.includes('چندمشاهدهای') && report.includes('بارتلت'), 'گزارش نهایی باید چندمشاهدهای و بارتلت را پوشش دهد');
+  assert.ok(!/NaN|undefined|Infinity/.test(report));
+
+  const tutor = buildTutorReport({ designType: DesignType.RCBD, config: s.config, result: full, method: 'DUNCAN' });
+  assert.ok(tutor.plainText.includes('نمونه‌برداری') && tutor.plainText.includes('بارتلت'));
+  assert.ok(!/NaN|undefined|Infinity/.test(tutor.plainText));
+
+  // ب) مربع لاتین ۳×۳ چندمشاهدهای (s=2 → ۱۸ مشاهده، df_E=2، df_ES=9)
+  const lsdSubData = [
+    [1, 1, 'A', 1, 10], [1, 1, 'A', 2, 11], [1, 2, 'B', 1, 15], [1, 2, 'B', 2, 16], [1, 3, 'C', 1, 20], [1, 3, 'C', 2, 21],
+    [2, 1, 'B', 1, 14], [2, 1, 'B', 2, 15], [2, 2, 'C', 1, 21], [2, 2, 'C', 2, 22], [2, 3, 'A', 1, 9],  [2, 3, 'A', 2, 10],
+    [3, 1, 'C', 1, 19], [3, 1, 'C', 2, 20], [3, 2, 'A', 1, 11], [3, 2, 'A', 2, 12], [3, 3, 'B', 1, 16], [3, 3, 'B', 2, 15],
+  ].map(([row, col, trt, sample, val], i) => ({
+    id: `lsub_${i}`,
+    rep: row as number,
+    row: row as number,
+    col: col as number,
+    treatment: trt as string,
+    sample: sample as number,
+    values: { Yield: String(val) },
+  }));
+  const lsdSubCfg = { treatments: 3, replications: 3, samplesPerUnit: 2, traits: ['Yield'] };
+  const lsdFull = runLocalAnalysis({
+    data: lsdSubData,
+    traits: ['Yield'],
+    designType: DesignType.LSD,
+    config: lsdSubCfg,
+    method: 'TUKEY',
+  });
+  const lsdAnova = lsdFull.anovaResults.Yield;
+  assert.ok(lsdAnova.subsampling);
+  assert.equal(rowBy(lsdAnova, 'خطای آزمایشی').df, 2);
+  assert.equal(rowBy(lsdAnova, 'نمونه‌برداری').df, 9);
+  assert.equal(lsdFull.postHocResults.Yield.dfE, 2, 'PostHoc مربع لاتین چندمشاهدهای باید df_E=2 باشد');
+  assert.ok(lsdFull.softwareCode?.sasCode.includes('DATA SQUAROBS;'));
 });

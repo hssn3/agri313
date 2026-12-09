@@ -69,7 +69,11 @@ export const ContrastsPanel: React.FC<Props> = ({ data, config, result }) => {
   const [contrasts, setContrasts] = useState<DraftContrast[]>(buildDefaultContrasts);
 
   const anova = result.anovaResults[activeTrait];
-  const errRows = anova?.sources.filter(s => s.source.includes('خطا') || s.source.toLowerCase().includes('error')) ?? [];
+  const errRows = anova?.sources.filter(s =>
+    (s.source.includes('خطا') || s.source.toLowerCase().includes('error')) &&
+    !s.source.includes('نمونه‌برداری') &&
+    !s.source.toLowerCase().includes('sampling')
+  ) ?? [];
   const errSrc = errRows.length > 1 ? errRows[errRows.length - 1] : errRows[0];
   const mse = errSrc?.ms ?? 0;
   const dfE = errSrc?.df ?? 1;

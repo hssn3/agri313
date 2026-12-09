@@ -31,7 +31,7 @@
 | جدول کتاب | صفحه | محتوا | تابع دقیق متناظر در پروژه |
 |---|---|---|---|
 | جدول ۱ | ص ۳۶۳–۳۶۴ | توزیع نرمال استاندارد ($0$ تا $Z$) | `normalCDF(z)`, `normalQuantile(p)` |
-| جدول ۲ | ص ۳۶۵–۳۶۶ | توزیع تراکمی کای-دو ($\chi^2$) | *(قابل افزودن در صورت نیاز به بارتلت/نیکویی برازش)* |
+| جدول ۲ | ص ۳۶۵–۳۶۶ | توزیع تراکمی کای-دو ($\chi^2$) | `chiSquareCDF`, `chiSquarePValue`, `chiSquareCritical` (+ `StatsEngine.bartlettTest`) |
 | جدول ۳ و ۴ | ص ۳۶۷–۳۷۰ | توزیع $t$-استیودنت (دوطرفه و یک‌طرفه) | `tCritical(alpha, df)`, `tCDF(t, df)`, `tPValue2Tail(t, df)` |
 | جدول ۵ | ص ۳۷۱–۳۷۸ | توزیع $F$ در سطوح ۵٪ و ۱٪ | `fCritical(alpha, df1, df2)`, `fPValue(f, df1, df2)`, `fCDF(x, df1, df2)` |
 | جدول ۶ | ص ۳۷۹ | سطوح معنی‌دار ضریب همبستگی $r$ | تبدیل $t = r\sqrt{\frac{n-2}{1-r^2}}$ در `StatsEngine.correlationMatrix` |

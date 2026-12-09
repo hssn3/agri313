@@ -52,6 +52,7 @@ function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
       id: `csv_${i}`,
       rep: num(cols, 'rep') ?? 1,
       treatment: at(cols, 'treatment') || `T${i + 1}`,
+      sample: num(cols, 'sample') ?? num(cols, 'obs') ?? num(cols, 'subsample'),
       row: num(cols, 'row'),
       col: num(cols, 'col'),
       factorA: num(cols, 'factora'),
@@ -64,23 +65,47 @@ function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
 function generateRows(designType: DesignType, config: ExperimentalConfig): DataRow[] {
   const rows: DataRow[] = [];
   const emptyVals = () => Object.fromEntries(config.traits.map(t => [t, '']));
+  const sCount = Math.max(1, config.samplesPerUnit ?? 1);
   let idx = 0;
 
   if (designType === DesignType.CRD) {
     for (let r = 1; r <= config.replications; r++)
       for (let t = 1; t <= config.treatments; t++)
-        rows.push({ id: `r${++idx}`, rep: r, treatment: `T${t}`, values: emptyVals() });
+        for (let s = 1; s <= sCount; s++)
+          rows.push({
+            id: `r${++idx}`,
+            rep: r,
+            treatment: `T${t}`,
+            sample: sCount > 1 ? s : undefined,
+            values: emptyVals(),
+          });
   } else if (designType === DesignType.RCBD) {
     for (let r = 1; r <= config.replications; r++)
       for (let t = 1; t <= config.treatments; t++)
-        rows.push({ id: `r${++idx}`, rep: r, treatment: `T${t}`, values: emptyVals() });
+        for (let s = 1; s <= sCount; s++)
+          rows.push({
+            id: `r${++idx}`,
+            rep: r,
+            treatment: `T${t}`,
+            sample: sCount > 1 ? s : undefined,
+            values: emptyVals(),
+          });
   } else if (designType === DesignType.LSD) {
     const n = config.treatments;
     for (let row = 1; row <= n; row++)
       for (let col = 1; col <= n; col++) {
         const tIdx = ((row + col - 2) % n);
         const letter = String.fromCharCode(65 + tIdx);
-        rows.push({ id: `r${++idx}`, rep: row, treatment: letter, row, col, values: emptyVals() });
+        for (let s = 1; s <= sCount; s++)
+          rows.push({
+            id: `r${++idx}`,
+            rep: row,
+            treatment: letter,
+            row,
+            col,
+            sample: sCount > 1 ? s : undefined,
+            values: emptyVals(),
+          });
       }
   } else if (designType === DesignType.FACTORIAL) {
     const a = config.factors?.factorA ?? 2, b = config.factors?.factorB ?? 2;
@@ -187,6 +212,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
 
   const showLSD = designType === DesignType.LSD;
   const showFactors = designType === DesignType.FACTORIAL || designType === DesignType.SPLIT_PLOT;
+  const showSamples = (config.samplesPerUnit ?? 1) > 1 || rows.some(r => r.sample != null);
 
   return (
     <div className="animate-fade-in space-y-4">
@@ -266,6 +292,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
               {showLSD && <><th className="px-3 py-2 text-right font-bold">ردیف</th><th className="px-3 py-2 text-right font-bold">ستون</th></>}
               {showFactors && <><th className="px-3 py-2 text-right font-bold">فاکتور A</th><th className="px-3 py-2 text-right font-bold">فاکتور B</th></>}
               <th className="px-3 py-2 text-right font-bold whitespace-nowrap">تیمار</th>
+              {showSamples && <th className="px-3 py-2 text-center font-bold whitespace-nowrap">نمونه فرعی (k)</th>}
               {config.traits.map(t => (
                 <th key={t} className="px-3 py-2 text-center font-bold whitespace-nowrap min-w-[100px]">{t}</th>
               ))}
@@ -278,6 +305,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
                 {showLSD && <><td className="px-3 py-1 text-center font-mono text-slate-500">{row.row}</td><td className="px-3 py-1 text-center font-mono text-slate-500">{row.col}</td></>}
                 {showFactors && <><td className="px-3 py-1 text-center font-mono text-slate-500">{row.factorA}</td><td className="px-3 py-1 text-center font-mono text-slate-500">{row.factorB}</td></>}
                 <td className="px-3 py-1 font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">{row.treatment}</td>
+                {showSamples && <td className="px-3 py-1 text-center font-mono text-indigo-600 dark:text-indigo-400">{row.sample ?? 1}</td>}
                 {config.traits.map(trait => (
                   <td key={trait} className="px-1 py-1">
                     <input

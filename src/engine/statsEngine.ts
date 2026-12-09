@@ -19,7 +19,11 @@
  * ۸) آزمون نرمالیته Shapiro-Wilk، ماتریس همبستگی پیرسون و رگرسیون خطی
  */
 
-import { fCritical, fPValue, qCritical, dunnettCritical, normalQuantile, tCritical, normalCDF } from './distributions.js';
+import {
+  fCritical, fPValue, qCritical, dunnettCritical,
+  chiSquarePValue, chiSquareCritical,
+  normalQuantile, tCritical, normalCDF,
+} from './distributions.js';
 import { DesignType } from '../types/index.js';
 import type {
   DataRow, ExperimentalConfig,
@@ -28,6 +32,7 @@ import type {
   CorrelationMatrix, RegressionResult, PolynomialResponseResult,
   MissingPlotEstimation, OrthogonalContrast, InteractionSlice,
   NumericalFormulaStep, SoftwareCodePack, SplitPlotSE,
+  SubsamplingInfo, BartlettResult, BartlettGroupVariance,
 } from '../types/index.js';
 
 function getValues(data: DataRow[], trait: string): number[] {
@@ -184,21 +189,26 @@ export class StatsEngine {
 
   // ==========================================================
   // ۱) ANOVA — طرح کاملاً تصادفی (CRD)
-  // منطبق بر بخش سوم کتاب دکتر پیغمبری (ص ۲۷-۴۶)
-  // پشتیبانی از هر دو حالت: متعادل (Balanced) و نامتعادل (Unbalanced)
+  // منطبق بر بخش سوم کتاب دکتر پیغمبری (ص ۲۷-۵۲)
+  // پشتیبانی از متعادل، نامتعادل (ص ۴۲) و چندمشاهدهای/نمونه‌برداری (بخش ۳-۹، ص ۴۶)
   // ==========================================================
   static crdAnova(data: DataRow[], traits: string[], cfg?: ExperimentalConfig): Record<string, AnovaResult> {
     assertValid(data, DesignType.CRD, cfg);
     const out: Record<string, AnovaResult> = {};
 
     traits.forEach(trait => {
+      const validRows = data
+        .map(d => ({ tr: d.treatment, rep: d.rep, sample: d.sample, v: parseFloat(d.values[trait]) }))
+        .filter(d => !isNaN(d.v));
+
       const groups: Record<string, number[]> = {};
-      data.forEach(d => {
-        const v = parseFloat(d.values[trait]);
-        if (!isNaN(v)) {
-          if (!groups[d.treatment]) groups[d.treatment] = [];
-          groups[d.treatment].push(v);
-        }
+      const euMap: Record<string, Record<number, number[]>> = {};
+      validRows.forEach(d => {
+        if (!groups[d.tr]) groups[d.tr] = [];
+        groups[d.tr].push(d.v);
+        if (!euMap[d.tr]) euMap[d.tr] = {};
+        if (!euMap[d.tr][d.rep]) euMap[d.tr][d.rep] = [];
+        euMap[d.tr][d.rep].push(d.v);
       });
 
       const tNames = Object.keys(groups);
@@ -207,23 +217,122 @@ export class StatsEngine {
       const N = allVals.length;
       if (t < 2 || N < 3) return;
 
+      const euLists = Object.values(euMap).flatMap(reps => Object.values(reps));
+      const hasSubsampling = (cfg?.samplesPerUnit ?? 1) > 1 || euLists.some(arr => arr.length > 1);
+
       const G = sum(allVals);
       const CF = (G * G) / N;
       const SST = allVals.reduce((s, v) => s + v * v, 0) - CF;
-
-      // محاسبه SS تیمار (فرمول عمومی برای مساوی و نامساوی ص ۴۲ کتاب)
       const SStr = Object.values(groups).reduce((s, arr) => s + sum(arr) ** 2 / arr.length, 0) - CF;
-      const SSE = Math.max(0, SST - SStr);
-
       const dfTr = t - 1;
-      const dfE = N - t;
       const dfTot = N - 1;
-
       const msTr = SStr / dfTr;
+      const grandMean = G / N;
+
+      // حالت چندمشاهدهای (Subsampling — بخش ۳-۹، ص ۴۶–۵۲ کتاب)
+      if (hasSubsampling) {
+        const U = euLists.length;
+        const SSEU = euLists.reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+        const SSE = Math.max(0, SSEU - SStr);
+        const SSES = Math.max(0, SST - SSEU);
+        const dfEU = U - 1;
+        const dfE = Math.max(1, U - t);
+        const dfES = Math.max(1, N - U);
+        const msE = SSE / dfE;
+        const msES = SSES / dfES;
+        const fTr = msE > 0 ? msTr / msE : 0;
+        const fE = msES > 0 ? msE / msES : 0;
+        const avgS = Math.round((N / Math.max(1, U)) * 100) / 100;
+        const avgRS = N / t;
+        const seMean = Math.sqrt(Math.max(0, msE) / Math.max(1, avgRS));
+        const seDiff = Math.sqrt((2 * Math.max(0, msE)) / Math.max(1, avgRS));
+        const cv = grandMean !== 0 ? (Math.sqrt(Math.max(0, msE)) / Math.abs(grandMean)) * 100 : 0;
+
+        const subsampling: SubsamplingInfo = {
+          samplesPerUnit: avgS,
+          experimentalUnits: U,
+          ssEU: Math.round(SSEU * 1e4) / 1e4,
+          dfEU,
+          msExperimentalError: Math.round(msE * 1e4) / 1e4,
+          msSamplingError: Math.round(msES * 1e4) / 1e4,
+          fExperimentalError: Math.round(fE * 1e4) / 1e4,
+          seMean: Math.round(seMean * 1e4) / 1e4,
+          seDiff: Math.round(seDiff * 1e4) / 1e4,
+        };
+
+        const formulaSteps: NumericalFormulaStep[] = [
+          {
+            label: 'ضریب تصحیح (Correction Factor)',
+            symbol: 'CF',
+            formulaTex: 'CF = \\frac{G^2}{r \\cdot t \\cdot s}',
+            calculationStr: `CF = (${G.toFixed(2)})² ÷ ${N}`,
+            resultValue: Math.round(CF * 1e4) / 1e4,
+            bookNote: 'کتاب دکتر پیغمبری، بخش ۳-۹، ص ۴۷–۴۹',
+            bookPage: 47,
+          },
+          {
+            label: 'مجموع مربعات بین واحدهای آزمایشی (SS_EU)',
+            symbol: 'SS_{EU}',
+            formulaTex: 'SS_{EU} = \\frac{\\sum \\sum X_{ij.}^2}{s} - CF',
+            calculationStr: `${(SSEU + CF).toFixed(2)} - ${CF.toFixed(2)} (df = ${dfEU})`,
+            resultValue: Math.round(SSEU * 1e4) / 1e4,
+          },
+          {
+            label: 'مجموع مربعات تیمار (SS_t)',
+            symbol: 'SS_{t}',
+            formulaTex: 'SS_t = \\frac{\\sum X_{i..}^2}{r \\cdot s} - CF',
+            calculationStr: `${(SStr + CF).toFixed(2)} - ${CF.toFixed(2)}`,
+            resultValue: Math.round(SStr * 1e4) / 1e4,
+          },
+          {
+            label: 'مجموع مربعات خطای آزمایشی (بین واحدها)',
+            symbol: 'SS_E',
+            formulaTex: 'SS_E = SS_{EU} - SS_t',
+            calculationStr: `${SSEU.toFixed(2)} - ${SStr.toFixed(2)} (df = ${dfE})`,
+            resultValue: Math.round(SSE * 1e4) / 1e4,
+          },
+          {
+            label: 'مجموع مربعات خطای نمونه‌برداری (درون واحدها)',
+            symbol: 'SS_{ES}',
+            formulaTex: 'SS_{ES} = SS_{Tot} - SS_{EU}',
+            calculationStr: `${SST.toFixed(2)} - ${SSEU.toFixed(2)} (df = ${dfES})`,
+            resultValue: Math.round(SSES * 1e4) / 1e4,
+          },
+          {
+            label: 'خطای معیار تفاضل و میانگین تیمار (S_d̄ و S_X̄)',
+            symbol: 'S_{\\bar{d}}, S_{\\bar{X}}',
+            formulaTex: 'S_{\\bar{d}} = \\sqrt{\\frac{2 MS_E}{r s}},\\; S_{\\bar{X}} = \\sqrt{\\frac{MS_E}{r s}}',
+            calculationStr: `S_d̄ = ${seDiff.toFixed(4)} · S_X̄ = ${seMean.toFixed(4)}`,
+            resultValue: `S_d̄=${seDiff.toFixed(3)}`,
+            bookNote: 'بخش ۳-۹، ص ۴۸ کتاب دکتر پیغمبری',
+            bookPage: 48,
+          },
+        ];
+
+        out[trait] = {
+          traitName: trait,
+          cf: Math.round(CF * 1e4) / 1e4,
+          grandTotal: Math.round(G * 1e4) / 1e4,
+          grandMean: Math.round(grandMean * 1e4) / 1e4,
+          cv: Math.round(cv * 100) / 100,
+          subsampling,
+          bookCitation: 'کتاب دکتر پیغمبری، بخش ۳-۹، ص ۴۷–۴۸ (طرح کاملاً تصادفی چندمشاهدهای)',
+          bookPage: 47,
+          formulaSteps,
+          sources: [
+            makeSource('تیمار (Treatment)', dfTr, SStr, msTr, fTr, dfTr, dfE, 'σ_es² + s·σ_e² + rs·σ_t²'),
+            makeSource('خطای آزمایشی (Error)', dfE, SSE, msE, fE, dfE, dfES, 'σ_es² + s·σ_e²'),
+            errorRow(dfES, SSES, msES, 'خطای نمونه‌برداری (Sampling Error)', 'σ_es²'),
+            totalRow(dfTot, SST),
+          ],
+        };
+        return;
+      }
+
+      const SSE = Math.max(0, SST - SStr);
+      const dfE = N - t;
       const msE = dfE > 0 ? SSE / dfE : 0;
       const fTr = msE > 0 ? msTr / msE : 0;
-
-      const grandMean = G / N;
       const cv = grandMean !== 0 ? (Math.sqrt(Math.max(0, msE)) / Math.abs(grandMean)) * 100 : 0;
 
       const repCounts = tNames.map(k => groups[k].length);
@@ -301,20 +410,164 @@ export class StatsEngine {
   // ==========================================================
   // ۲) ANOVA — طرح بلوک‌های کامل تصادفی (RCBD)
   // منطبق بر بخش چهارم کتاب دکتر پیغمبری (ص ۸۷-۱۱۵)
-  // شامل برآورد داده گمشده یتس (ص ۹۳) و سودمندی نسبی RE (ص ۹۷)
+  // شامل برآورد داده گمشده یتس (ص ۹۳)، سودمندی نسبی RE (ص ۹۷) و چندمشاهدهای (بخش ۴-۷، ص ۱۰۰)
   // ==========================================================
   static rcbdAnova(data: DataRow[], traits: string[], cfg: ExperimentalConfig): Record<string, AnovaResult> {
     assertValid(data, DesignType.RCBD, cfg);
     const out: Record<string, AnovaResult> = {};
-    const t = cfg.treatments, r = cfg.replications, N = t * r;
+    const t = cfg.treatments, r = cfg.replications;
+    const s = Math.max(1, cfg.samplesPerUnit ?? 1);
+    const N = t * r * s;
 
     traits.forEach(trait => {
       const rowsWithVal = data.map(d => ({
         id: d.id,
         t: d.treatment,
         r: d.rep,
+        sample: d.sample,
         v: parseFloat(d.values[trait]),
       }));
+
+      // تشخیص چندمشاهدهای در RCBD (بخش ۴-۷ و ۴-۸، ص ۱۰۰–۱۰۴ کتاب)
+      const euMap: Record<string, number[]> = {};
+      rowsWithVal.forEach(d => {
+        if (!isNaN(d.v)) {
+          const key = `${d.t}__${d.r}`;
+          if (!euMap[key]) euMap[key] = [];
+          euMap[key].push(d.v);
+        }
+      });
+      const euLists = Object.values(euMap);
+      const hasSubsampling = s > 1 || euLists.some(arr => arr.length > 1);
+
+      if (hasSubsampling) {
+        const vals = rowsWithVal.filter(d => !isNaN(d.v));
+        const Nsub = vals.length;
+        const U = euLists.length;
+        if (Nsub < 4 || U < 4) return;
+        const effS = Nsub / U;
+
+        const G = sum(vals.map(d => d.v));
+        const CF = (G * G) / Nsub;
+        const SST = vals.reduce((acc, d) => acc + d.v * d.v, 0) - CF;
+        const SSEU = euLists.reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const treatTotals: Record<string, number[]> = {};
+        vals.forEach(d => { (treatTotals[d.t] ??= []).push(d.v); });
+        const SStr = Object.values(treatTotals).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const blockTotals: Record<number, number[]> = {};
+        vals.forEach(d => { (blockTotals[d.r] ??= []).push(d.v); });
+        const SSB = Object.values(blockTotals).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const SSE = Math.max(0, SSEU - SStr - SSB);
+        const SSES = Math.max(0, SST - SSEU);
+
+        const dfTr = t - 1;
+        const dfB = r - 1;
+        const dfEU = U - 1;
+        const dfE = Math.max(1, (t - 1) * (r - 1));
+        const dfES = Math.max(1, Nsub - U);
+        const dfTot = Nsub - 1;
+
+        const msTr = SStr / dfTr;
+        const msB = SSB / dfB;
+        const msE = SSE / dfE;
+        const msES = SSES / dfES;
+        const fTr = msE > 0 ? msTr / msE : 0;
+        const fB = msE > 0 ? msB / msE : 0;
+        const fE = msES > 0 ? msE / msES : 0;
+
+        const grandMean = G / Nsub;
+        const cv = grandMean !== 0 ? (Math.sqrt(Math.max(0, msE)) / Math.abs(grandMean)) * 100 : 0;
+
+        let relativeEfficiency: number | undefined;
+        if (msE > 0 && dfE > 0) {
+          const dfCRD = dfB + dfE;
+          const reRaw = (dfB * msB + (dfTr + dfE) * msE) / ((dfB + dfTr + dfE) * msE);
+          const dfAdj = ((dfE + 1) * (dfCRD + 3)) / ((dfE + 3) * (dfCRD + 1));
+          relativeEfficiency = Math.round(reRaw * dfAdj * 10000) / 100;
+        }
+
+        const rs = r * effS;
+        const seMean = Math.sqrt(Math.max(0, msE) / Math.max(1, rs));
+        const seDiff = Math.sqrt((2 * Math.max(0, msE)) / Math.max(1, rs));
+
+        const subsampling: SubsamplingInfo = {
+          samplesPerUnit: Math.round(effS * 100) / 100,
+          experimentalUnits: U,
+          ssEU: Math.round(SSEU * 1e4) / 1e4,
+          dfEU,
+          msExperimentalError: Math.round(msE * 1e4) / 1e4,
+          msSamplingError: Math.round(msES * 1e4) / 1e4,
+          fExperimentalError: Math.round(fE * 1e4) / 1e4,
+          seMean: Math.round(seMean * 1e4) / 1e4,
+          seDiff: Math.round(seDiff * 1e4) / 1e4,
+        };
+
+        const formulaSteps: NumericalFormulaStep[] = [
+          {
+            label: 'ضریب تصحیح (Correction Factor)',
+            symbol: 'CF',
+            formulaTex: 'CF = \\frac{G^2}{r \\cdot t \\cdot s}',
+            calculationStr: `CF = (${G.toFixed(2)})² ÷ ${Nsub}`,
+            resultValue: Math.round(CF * 1e4) / 1e4,
+            bookNote: 'کتاب دکتر پیغمبری، بخش ۴-۸، ص ۱۰۲ (جدول ۶-۴)',
+            bookPage: 102,
+          },
+          {
+            label: 'مجموع مربعات واحدهای آزمایشی (SS_EU)',
+            symbol: 'SS_{EU}',
+            formulaTex: 'SS_{EU} = \\frac{\\sum \\sum X_{ij.}^2}{s} - CF',
+            calculationStr: `${(SSEU + CF).toFixed(2)} - ${CF.toFixed(2)} (df = ${dfEU})`,
+            resultValue: Math.round(SSEU * 1e4) / 1e4,
+          },
+          {
+            label: 'مجموع مربعات خطای آزمایشی (بین واحدها)',
+            symbol: 'SS_E',
+            formulaTex: 'SS_E = SS_{EU} - SS_B - SS_t',
+            calculationStr: `${SSEU.toFixed(2)} - ${SSB.toFixed(2)} - ${SStr.toFixed(2)} (df = ${dfE})`,
+            resultValue: Math.round(SSE * 1e4) / 1e4,
+          },
+          {
+            label: 'مجموع مربعات خطای نمونه‌برداری (درون واحدها)',
+            symbol: 'SS_{ES}',
+            formulaTex: 'SS_{ES} = SS_{Tot} - SS_{EU}',
+            calculationStr: `${SST.toFixed(2)} - ${SSEU.toFixed(2)} (df = ${dfES})`,
+            resultValue: Math.round(SSES * 1e4) / 1e4,
+          },
+          {
+            label: 'خطای معیار تفاضل و میانگین تیمار (S_d̄ و S_X̄)',
+            symbol: 'S_{\\bar{d}}, S_{\\bar{X}}',
+            formulaTex: 'S_{\\bar{d}} = \\sqrt{\\frac{2 MS_E}{r s}},\\; S_{\\bar{X}} = \\sqrt{\\frac{MS_E}{r s}}',
+            calculationStr: `S_d̄ = ${seDiff.toFixed(4)} · S_X̄ = ${seMean.toFixed(4)}`,
+            resultValue: `S_d̄=${seDiff.toFixed(3)}`,
+            bookNote: 'بخش ۴-۸، ص ۱۰۴ کتاب دکتر پیغمبری',
+            bookPage: 104,
+          },
+        ];
+
+        out[trait] = {
+          traitName: trait,
+          cf: Math.round(CF * 1e4) / 1e4,
+          grandTotal: Math.round(G * 1e4) / 1e4,
+          grandMean: Math.round(grandMean * 1e4) / 1e4,
+          cv: Math.round(cv * 100) / 100,
+          relativeEfficiency,
+          subsampling,
+          bookCitation: 'کتاب دکتر پیغمبری، بخش ۴-۸، ص ۱۰۲–۱۰۴ (RCBD چندمشاهدهای)',
+          bookPage: 102,
+          formulaSteps,
+          sources: [
+            makeSource('بلوک (Block)', dfB, SSB, msB, fB, dfB, dfE, 'σ_es² + s·σ_e² + ts·σ_b²'),
+            makeSource('تیمار (Treatment)', dfTr, SStr, msTr, fTr, dfTr, dfE, 'σ_es² + s·σ_e² + rs·σ_t²'),
+            makeSource('خطای آزمایشی (Error)', dfE, SSE, msE, fE, dfE, dfES, 'σ_es² + s·σ_e²'),
+            errorRow(dfES, SSES, msES, 'خطای نمونه‌برداری (Sampling Error)', 'σ_es²'),
+            totalRow(dfTot, SST),
+          ],
+        };
+        return;
+      }
 
       const missingRows = rowsWithVal.filter(d => isNaN(d.v));
       let missingInfo: MissingPlotEstimation | undefined;
@@ -484,11 +737,14 @@ export class StatsEngine {
   // ==========================================================
   // ۳) ANOVA — طرح مربع لاتین (LSD)
   // منطبق بر بخش پنجم کتاب دکتر پیغمبری (ص ۱۲۵-۱۵۵)
+  // پشتیبانی از تک‌مشاهدهای، برآورد یتس، RE سه‌گانه و چندمشاهدهای (نمونه‌برداری)
   // ==========================================================
   static lsdAnova(data: DataRow[], traits: string[], cfg: ExperimentalConfig): Record<string, AnovaResult> {
     assertValid(data, DesignType.LSD, cfg);
     const out: Record<string, AnovaResult> = {};
-    const t = cfg.treatments, N = t * t;
+    const t = cfg.treatments;
+    const s = Math.max(1, cfg.samplesPerUnit ?? 1);
+    const N = t * t * s;
 
     traits.forEach(trait => {
       const rowsWithVal = data.map(d => ({
@@ -498,6 +754,141 @@ export class StatsEngine {
         row: d.row ?? 0,
         col: d.col ?? 0,
       }));
+
+      // تشخیص چندمشاهدهای در مربع لاتین (تمرین ۷-۵ ص ۱۴۷ و سؤالات ۱۵، ۲۹، ۳۹، ۶۲)
+      const euMap: Record<string, number[]> = {};
+      rowsWithVal.forEach(d => {
+        if (!isNaN(d.v)) {
+          const key = `${d.row}__${d.col}`;
+          if (!euMap[key]) euMap[key] = [];
+          euMap[key].push(d.v);
+        }
+      });
+      const euLists = Object.values(euMap);
+      const hasSubsampling = s > 1 || euLists.some(arr => arr.length > 1);
+
+      if (hasSubsampling) {
+        const vals = rowsWithVal.filter(d => !isNaN(d.v));
+        const Nsub = vals.length;
+        const U = euLists.length;
+        if (Nsub < 4 || U < 4) return;
+        const effS = Nsub / U;
+
+        const G = sum(vals.map(d => d.v));
+        const CF = (G * G) / Nsub;
+        const SST = vals.reduce((acc, d) => acc + d.v * d.v, 0) - CF;
+        const SSEU = euLists.reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const tTotals: Record<string, number[]> = {};
+        vals.forEach(d => { (tTotals[d.tr] ??= []).push(d.v); });
+        const SStr = Object.values(tTotals).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const rTotals: Record<number, number[]> = {};
+        vals.forEach(d => { (rTotals[d.row] ??= []).push(d.v); });
+        const SSR = Object.values(rTotals).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const cTotals: Record<number, number[]> = {};
+        vals.forEach(d => { (cTotals[d.col] ??= []).push(d.v); });
+        const SSC = Object.values(cTotals).reduce((acc, arr) => acc + (sum(arr) ** 2) / arr.length, 0) - CF;
+
+        const SSE = Math.max(0, SSEU - SStr - SSR - SSC);
+        const SSES = Math.max(0, SST - SSEU);
+
+        const dfTr = t - 1, dfR = t - 1, dfC = t - 1;
+        const dfEU = U - 1;
+        const dfE = Math.max(1, (t - 1) * (t - 2));
+        const dfES = Math.max(1, Nsub - U);
+        const dfTot = Nsub - 1;
+
+        const msTr = SStr / dfTr, msR = SSR / dfR, msC = SSC / dfC;
+        const msE = SSE / dfE, msES = SSES / dfES;
+        const fTr = msE > 0 ? msTr / msE : 0;
+        const fR = msE > 0 ? msR / msE : 0;
+        const fC = msE > 0 ? msC / msE : 0;
+        const fE = msES > 0 ? msE / msES : 0;
+        const grandMean = G / Nsub;
+        const cv = grandMean !== 0 ? (Math.sqrt(Math.max(0, msE)) / Math.abs(grandMean)) * 100 : 0;
+
+        let relativeEfficiency: number | undefined;
+        let relativeEfficiencyCol: number | undefined;
+        let relativeEfficiencyCrd: number | undefined;
+        if (msE > 0 && dfE > 0) {
+          const dfRb = (t - 1) * (t - 1);
+          const dfAdj = ((dfE + 1) * (dfRb + 3)) / ((dfE + 3) * (dfRb + 1));
+          const msERbRow = (dfC * msC + (dfTr + dfE) * msE) / (dfC + dfTr + dfE);
+          const msERbCol = (dfR * msR + (dfTr + dfE) * msE) / (dfR + dfTr + dfE);
+          relativeEfficiency = Math.round((msERbRow / msE) * dfAdj * 10000) / 100;
+          relativeEfficiencyCol = Math.round((msERbCol / msE) * dfAdj * 10000) / 100;
+          relativeEfficiencyCrd = Math.round(((msR + msC + (t - 1) * msE) / ((t + 1) * msE)) * 10000) / 100;
+        }
+
+        const ts = t * effS;
+        const seMean = Math.sqrt(Math.max(0, msE) / Math.max(1, ts));
+        const seDiff = Math.sqrt((2 * Math.max(0, msE)) / Math.max(1, ts));
+
+        const subsampling: SubsamplingInfo = {
+          samplesPerUnit: Math.round(effS * 100) / 100,
+          experimentalUnits: U,
+          ssEU: Math.round(SSEU * 1e4) / 1e4,
+          dfEU,
+          msExperimentalError: Math.round(msE * 1e4) / 1e4,
+          msSamplingError: Math.round(msES * 1e4) / 1e4,
+          fExperimentalError: Math.round(fE * 1e4) / 1e4,
+          seMean: Math.round(seMean * 1e4) / 1e4,
+          seDiff: Math.round(seDiff * 1e4) / 1e4,
+        };
+
+        const formulaSteps: NumericalFormulaStep[] = [
+          {
+            label: 'ضریب تصحیح مربع لاتین چندمشاهدهای',
+            symbol: 'CF',
+            formulaTex: 'CF = \\frac{G^2}{r^2 \\cdot s}',
+            calculationStr: `CF = (${G.toFixed(2)})² ÷ ${Nsub}`,
+            resultValue: Math.round(CF * 1e4) / 1e4,
+            bookNote: 'کتاب دکتر پیغمبری، بخش پنجم، ص ۱۴۳ و ۱۴۷',
+            bookPage: 147,
+          },
+          {
+            label: 'مجموع مربعات واحدهای آزمایشی (SS_EU)',
+            symbol: 'SS_{EU}',
+            formulaTex: 'SS_{EU} = \\frac{\\sum X_{ij.}^2}{s} - CF',
+            calculationStr: `${(SSEU + CF).toFixed(2)} - ${CF.toFixed(2)} (df = ${dfEU})`,
+            resultValue: Math.round(SSEU * 1e4) / 1e4,
+          },
+          {
+            label: 'مجموع مربعات خطای آزمایشی و خطای نمونه‌برداری',
+            symbol: 'SS_E, SS_{ES}',
+            formulaTex: 'SS_E = SS_{EU} - SS_R - SS_C - SS_t,\\; SS_{ES} = SS_{Tot} - SS_{EU}',
+            calculationStr: `SS_E = ${SSE.toFixed(2)} (df=${dfE}) · SS_ES = ${SSES.toFixed(2)} (df=${dfES})`,
+            resultValue: `MS_E=${msE.toFixed(3)}`,
+          },
+        ];
+
+        out[trait] = {
+          traitName: trait,
+          cf: Math.round(CF * 1e4) / 1e4,
+          grandTotal: Math.round(G * 1e4) / 1e4,
+          grandMean: Math.round(grandMean * 1e4) / 1e4,
+          cv: Math.round(cv * 100) / 100,
+          relativeEfficiency,
+          relativeEfficiencyCol,
+          relativeEfficiencyCrd,
+          subsampling,
+          bookCitation: 'کتاب دکتر پیغمبری، بخش پنجم، ص ۱۴۳ و ۱۴۷ (مربع لاتین چندمشاهدهای)',
+          bookPage: 147,
+          formulaSteps,
+          sources: [
+            makeSource('ردیف (Row)', dfR, SSR, msR, fR, dfR, dfE, 'σ_es² + s·σ_e² + rs·σ_R²'),
+            makeSource('ستون (Column)', dfC, SSC, msC, fC, dfC, dfE, 'σ_es² + s·σ_e² + rs·σ_C²'),
+            makeSource('تیمار (Treatment)', dfTr, SStr, msTr, fTr, dfTr, dfE, 'σ_es² + s·σ_e² + rs·σ_t²'),
+            makeSource('خطای آزمایشی (Error)', dfE, SSE, msE, fE, dfE, dfES, 'σ_es² + s·σ_e²'),
+            errorRow(dfES, SSES, msES, 'خطای نمونه‌برداری (Sampling Error)', 'σ_es²'),
+            totalRow(dfTot, SST),
+          ],
+        };
+        return;
+      }
+
       const missingRows = rowsWithVal.filter(d => isNaN(d.v));
       let missingInfo: MissingPlotEstimation | undefined;
       let effectiveDfDeduction = 0;
@@ -1048,10 +1439,16 @@ export class StatsEngine {
     anova: AnovaResult, method: ComparisonMethod,
     cfg: ExperimentalConfig,
   ): PostHocResult {
-    const errRows = anova.sources.filter(s =>
-      s.source.includes('خطا') || s.source.toLowerCase().includes('error')
+    // در طرح‌های چندمشاهدهای (Subsampling) خطای آزمایشی (و نه خطای نمونه‌برداری) مبنای مقایسه است؛
+    // در طرح کرت‌های خردشده (Split-Plot) خطای ب (آخرین خطای غیرنمونه‌برداری) مبنای مقایسه است.
+    const nonSamplingErrRows = anova.sources.filter(s =>
+      (s.source.includes('خطا') || s.source.toLowerCase().includes('error')) &&
+      !s.source.includes('نمونه‌برداری') &&
+      !s.source.toLowerCase().includes('sampling')
     );
-    const errSrc = errRows.length > 1 ? errRows[errRows.length - 1] : errRows[0];
+    const errSrc = nonSamplingErrRows.length > 1
+      ? nonSamplingErrRows[nonSamplingErrRows.length - 1]
+      : nonSamplingErrRows[0];
     const treatSrc = anova.sources.find(s =>
       s.source.includes('تیمار') || s.source.includes('Treatment') ||
       s.source.includes('فاکتور اصلی') || s.source.includes('عامل')
@@ -1277,6 +1674,7 @@ export class StatsEngine {
     const safeTrait = mainTrait.replace(/[^A-Za-z0-9_]/g, '_') || 'yield';
     const anova = anovaResults[mainTrait];
     const isFacCrd = designType === DesignType.FACTORIAL && config.factors?.baseDesign === 'CRD';
+    const isSub = !!anova?.subsampling || (config.samplesPerUnit ?? 1) > 1;
 
     let sasDataStep = '';
     let sasModelStep = '';
@@ -1294,13 +1692,14 @@ export class StatsEngine {
       return isNaN(n) ? 'NA' : String(n);
     };
 
-    const datalines = data.slice(0, 60).map(d => {
+    const datalines = data.slice(0, 60).map((d, idx) => {
       const v = numOrDot(d.values[mainTrait]);
       const safeTrt = String(d.treatment || 'T').trim().replace(/\s+/g, '_');
+      const obsNum = d.sample ?? ((idx % Math.max(1, config.samplesPerUnit ?? 1)) + 1);
       if (designType === DesignType.CRD || designType === DesignType.RCBD) {
-        return `  ${d.rep}  ${safeTrt}  ${v}`;
+        return isSub ? `  ${d.rep}  ${safeTrt}  ${obsNum}  ${v}` : `  ${d.rep}  ${safeTrt}  ${v}`;
       } else if (designType === DesignType.LSD) {
-        return `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${v}`;
+        return isSub ? `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${obsNum}  ${v}` : `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${v}`;
       } else if (designType === DesignType.FACTORIAL) {
         return `  ${d.rep}  ${d.factorA ?? 1}  ${d.factorB ?? 1}  ${v}`;
       } else {
@@ -1309,28 +1708,58 @@ export class StatsEngine {
     }).join('\n');
 
     if (designType === DesignType.CRD) {
-      bookCitation = 'بخش سوم، ص ۵۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح کاملاً تصادفی)';
-      sasDataStep = `DATA CRD_EXP;\n  INPUT rep trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
-      sasModelStep = `PROC GLM DATA=CRD_EXP;\n  CLASS trt;\n  MODEL ${safeTrait} = trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
-      rScript = `# تحلیل طرح کاملاً تصادفی (CRD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = c(${data.map(d => d.rep).join(',')}),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ trt, data = data)\nsummary(model)\ncv.model(model)\n\n# آزمون مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
-      spssSyntax = `GLM ${safeTrait} BY trt\n  /DESIGN = trt\n  /POSTHOC = trt(DUNCAN TUKEY LSD).`;
-      mstatCode = `FUNCTION: FACTOR (CRD)\nVARIABLES: TRT (1-${config.treatments}), ${safeTrait}\nCOMMAND: RANGE (DUNCAN, ALPHA=0.05)`;
+      bookCitation = isSub
+        ? 'بخش سوم، ص ۵۳ و ۴۷ کتاب دکتر پیغمبری (برنامه SAS برای CRD چندمشاهدهای)'
+        : 'بخش سوم، ص ۵۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح کاملاً تصادفی)';
+      sasDataStep = isSub
+        ? `DATA CRD_SUB;\n  INPUT rep trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
+        : `DATA CRD_EXP;\n  INPUT rep trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+      sasModelStep = isSub
+        ? `PROC GLM DATA=CRD_SUB;\n  CLASS rep trt obs;\n  MODEL ${safeTrait} = trt rep(trt);\n  TEST H=trt E=rep(trt);\n  MEANS trt / DUNCAN TUKEY LSD E=rep(trt) LINES;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=CRD_EXP;\n  CLASS trt;\n  MODEL ${safeTrait} = trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
+      rScript = isSub
+        ? `# تحلیل طرح کاملاً تصادفی چندمشاهدهای (CRD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ trt + Error(trt:rep), data = data)\nsummary(model)\n# آزمون بارتلت روی میانگین واحدهای آزمایشی\nunit_means <- aggregate(${safeTrait} ~ trt + rep, data = data, FUN = mean)\nbartlett.test(${safeTrait} ~ trt, data = unit_means)`
+        : `# تحلیل طرح کاملاً تصادفی (CRD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = c(${data.map(d => d.rep).join(',')}),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\n# آزمون همگنی واریانس بارتلت\nbartlett.test(${safeTrait} ~ trt, data = data)\n\nmodel <- aov(${safeTrait} ~ trt, data = data)\nsummary(model)\ncv.model(model)\n\n# آزمون مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
+      spssSyntax = isSub
+        ? `GLM ${safeTrait} BY trt rep\n  /RANDOM = rep(trt)\n  /DESIGN = trt rep(trt).`
+        : `GLM ${safeTrait} BY trt\n  /DESIGN = trt\n  /POSTHOC = trt(DUNCAN TUKEY LSD).`;
+      mstatCode = `FUNCTION: FACTOR (CRD${isSub ? ' SUBSAMPLING' : ''})\nVARIABLES: TRT (1-${config.treatments}), ${safeTrait}\nCOMMAND: RANGE (DUNCAN, ALPHA=0.05)`;
 
     } else if (designType === DesignType.RCBD) {
-      bookCitation = 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS برای طرح بلوک‌های کامل تصادفی)';
-      sasDataStep = `DATA BLOCK_EXP;\n  INPUT block trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
-      sasModelStep = `PROC GLM DATA=BLOCK_EXP;\n  CLASS block trt;\n  MODEL ${safeTrait} = block trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
-      rScript = `# تحلیل طرح بلوک‌های کامل تصادفی (RCBD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt, data = data)\nsummary(model)\ncv.model(model)\n\n# مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
-      spssSyntax = `GLM ${safeTrait} BY block trt\n  /DESIGN = block trt\n  /POSTHOC = trt(DUNCAN TUKEY LSD).`;
-      mstatCode = `FUNCTION: RCBD\nVARIABLES: BLOCK, TRT, ${safeTrait}\nCOMMAND: RANGE (DUNCAN, 5PCT)`;
+      bookCitation = isSub
+        ? 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS BLOCKOBS برای RCBD چندمشاهدهای)'
+        : 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS برای طرح بلوک‌های کامل تصادفی)';
+      sasDataStep = isSub
+        ? `DATA BLOCKOBS;\n  INPUT block trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
+        : `DATA BLOCK_EXP;\n  INPUT block trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+      sasModelStep = isSub
+        ? `PROC GLM DATA=BLOCKOBS;\n  CLASS block trt obs;\n  MODEL ${safeTrait} = block trt block*trt;\n  TEST H=block trt E=block*trt;\n  MEANS trt / DUNCAN TUKEY LSD E=block*trt LINES;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=BLOCK_EXP;\n  CLASS block trt;\n  MODEL ${safeTrait} = block trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
+      rScript = isSub
+        ? `# تحلیل طرح بلوک‌های کامل تصادفی چندمشاهدهای (RCBD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt + Error(block:trt), data = data)\nsummary(model)`
+        : `# تحلیل طرح بلوک‌های کامل تصادفی (RCBD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt, data = data)\nsummary(model)\ncv.model(model)\n\n# مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
+      spssSyntax = isSub
+        ? `GLM ${safeTrait} BY block trt\n  /DESIGN = block trt block*trt.`
+        : `GLM ${safeTrait} BY block trt\n  /DESIGN = block trt\n  /POSTHOC = trt(DUNCAN TUKEY LSD).`;
+      mstatCode = `FUNCTION: RCBD${isSub ? ' SUBSAMPLING' : ''}\nVARIABLES: BLOCK, TRT, ${safeTrait}\nCOMMAND: RANGE (DUNCAN, 5PCT)`;
 
     } else if (designType === DesignType.LSD) {
-      bookCitation = 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح مربع لاتین)';
-      sasDataStep = `DATA LATIN_SQUARE;\n  INPUT row col trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
-      sasModelStep = `PROC GLM DATA=LATIN_SQUARE;\n  CLASS row col trt;\n  MODEL ${safeTrait} = row col trt;\n  MEANS trt / DUNCAN TUKEY LINES;\nRUN;\nQUIT;`;
-      rScript = `# تحلیل طرح مربع لاتین (LSD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt, data = data)\nsummary(model)\ncv.model(model)\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)`;
-      spssSyntax = `GLM ${safeTrait} BY row col trt\n  /DESIGN = row col trt\n  /POSTHOC = trt(DUNCAN TUKEY).`;
-      mstatCode = `FUNCTION: LATIN SQUARE\nVARIABLES: ROW, COL, TRT, ${safeTrait}\nRUN`;
+      bookCitation = isSub
+        ? 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS SQUAROBS برای مربع لاتین چندمشاهدهای)'
+        : 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح مربع لاتین)';
+      sasDataStep = isSub
+        ? `DATA SQUAROBS;\n  INPUT row col trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
+        : `DATA LATIN_SQUARE;\n  INPUT row col trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+      sasModelStep = isSub
+        ? `PROC GLM DATA=SQUAROBS;\n  CLASS row col trt obs;\n  MODEL ${safeTrait} = row col trt row*col;\n  TEST H=row col trt E=row*col;\n  MEANS trt / DUNCAN TUKEY E=row*col LINES;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=LATIN_SQUARE;\n  CLASS row col trt;\n  MODEL ${safeTrait} = row col trt;\n  MEANS trt / DUNCAN TUKEY LINES;\nRUN;\nQUIT;`;
+      rScript = isSub
+        ? `# تحلیل طرح مربع لاتین چندمشاهدهای (LSD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt + Error(row:col), data = data)\nsummary(model)`
+        : `# تحلیل طرح مربع لاتین (LSD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt, data = data)\nsummary(model)\ncv.model(model)\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)`;
+      spssSyntax = isSub
+        ? `GLM ${safeTrait} BY row col trt\n  /DESIGN = row col trt row*col.`
+        : `GLM ${safeTrait} BY row col trt\n  /DESIGN = row col trt\n  /POSTHOC = trt(DUNCAN TUKEY).`;
+      mstatCode = `FUNCTION: LATIN SQUARE${isSub ? ' SUBSAMPLING' : ''}\nVARIABLES: ROW, COL, TRT, ${safeTrait}\nRUN`;
 
     } else if (designType === DesignType.FACTORIAL) {
       bookCitation = isFacCrd
@@ -1703,6 +2132,176 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
     return slices;
   }
 
+  // ==========================================================
+  // ۱۱) آزمون همگنی واریانس بارتلت (Bartlett's Test)
+  // منطبق بر بخش سوم (سؤال ۱۰۹ ص ۸۱)، بخش چهارم (سؤال ۵۵ ص ۱۲۲)، بخش ششم (ص ۱۶۵) و جدول ۲ کای‌دو (ص ۳۶۵)
+  // ==========================================================
+  /** محاسبه آزمون بارتلت مستقیم از روی جدول واریانس‌ها و درجات آزادی (مناسب تجزیه مرکب و کنترل واریانس‌ها) */
+  static bartlettTestFromVariances(
+    traitName: string,
+    groups: { name: string; variance: number; df: number; n?: number; mean?: number }[],
+    basis: BartlettResult['basis'] = 'direct-variances',
+  ): BartlettResult | null {
+    const valid = groups.filter(g => g.df >= 1 && Number.isFinite(g.variance));
+    const k = valid.length;
+    if (k < 2) return null;
+
+    const dfChi = k - 1;
+    const chiTab05 = chiSquareCritical(0.05, dfChi);
+    const chiTab01 = chiSquareCritical(0.01, dfChi);
+    const V = valid.reduce((acc, g) => acc + g.df, 0);
+    const pooledVariance = valid.reduce((acc, g) => acc + g.df * g.variance, 0) / Math.max(1, V);
+    const groupOut: BartlettGroupVariance[] = valid.map(g => ({
+      name: g.name,
+      n: g.n ?? (g.df + 1),
+      df: g.df,
+      mean: Math.round((g.mean ?? 0) * 1e4) / 1e4,
+      variance: Math.round(g.variance * 1e6) / 1e6,
+    }));
+
+    const zeroGroups = valid.filter(g => g.variance <= 1e-12);
+    if (zeroGroups.length === k) {
+      return {
+        traitName,
+        chiSquare: 0,
+        df: dfChi,
+        chiTab05: Math.round(chiTab05 * 1e4) / 1e4,
+        chiTab01: Math.round(chiTab01 * 1e4) / 1e4,
+        pValue: 1,
+        correctionFactor: 1,
+        pooledVariance: 0,
+        isHomogeneous: true,
+        significance: 'ns',
+        basis,
+        groups: groupOut,
+        hasZeroVariance: true,
+        note: 'واریانس درون تمام گروه‌ها صفر است؛ واریانس‌ها یکسان‌اند.',
+      };
+    }
+
+    if (zeroGroups.length > 0) {
+      return {
+        traitName,
+        chiSquare: 0,
+        df: dfChi,
+        chiTab05: Math.round(chiTab05 * 1e4) / 1e4,
+        chiTab01: Math.round(chiTab01 * 1e4) / 1e4,
+        pValue: 0,
+        correctionFactor: 1,
+        pooledVariance: Math.round(pooledVariance * 1e6) / 1e6,
+        isHomogeneous: false,
+        significance: '**',
+        basis,
+        groups: groupOut,
+        hasZeroVariance: true,
+        note: `واریانس درون تیمار (${zeroGroups.map(z => z.name).join('، ')}) برابر صفر است در حالی که سایر تیمارها پراکندگی دارند؛ بنابراین واریانس‌ها ناهمگن هستند و استفاده از تبدیل داده یا بررسی مشاهدات توصیه می‌شود.`,
+      };
+    }
+
+    const sumVLogS2 = valid.reduce((acc, g) => acc + g.df * Math.log(g.variance), 0);
+    const M = Math.max(0, V * Math.log(pooledVariance) - sumVLogS2);
+    const sumInvDf = valid.reduce((acc, g) => acc + 1 / g.df, 0);
+    const C = 1 + (1 / (3 * dfChi)) * (sumInvDf - 1 / V);
+    const chiSquare = C > 0 ? M / C : M;
+    const pValue = chiSquarePValue(chiSquare, dfChi);
+    const significance: 'ns' | '*' | '**' = pValue < 0.01 ? '**' : pValue < 0.05 ? '*' : 'ns';
+    const isHomogeneous = pValue > 0.05;
+
+    const basisLabel =
+      basis === 'within-treatment'
+        ? 'محاسبه‌شده روی واریانس درون‌تیماری (دقیق برای طرح CRD)'
+        : basis === 'unit-means'
+          ? 'محاسبه‌شده روی میانگین واحدهای آزمایشی در هر تیمار (طرح چندمشاهدهای)'
+          : basis === 'block-adjusted'
+            ? 'محاسبه‌شده روی مشاهدات تعدیل‌شده نسبت به اثر بلوک (یادآوری کتاب ص ۱۲۲: آزمون بارتلت کلاسیک مخصوص CRD است و در طرح‌های بلوک‌دار برای بررسی تقریبی همگنی واریانس به کار می‌رود)'
+            : 'محاسبه‌شده مستقیم از جدول واریانس‌ها';
+
+    const note = isHomogeneous
+      ? `آزمون بارتلت (χ² = ${chiSquare.toFixed(3)}، df = ${dfChi}، p = ${pValue.toFixed(4)} > 0.05) نشان می‌دهد واریانس خطا بین تیمارها همگن است و پیش‌فرض یکنواختی واریانس ANOVA برقرار است. (${basisLabel})`
+      : `آزمون بارتلت (χ² = ${chiSquare.toFixed(3)}، df = ${dfChi}، p = ${pValue.toFixed(4)} < 0.05) ناهمگنی واریانس تیمارها را نشان می‌دهد؛ توصیه می‌شود پیش از ANOVA از تبدیل داده‌های بخش ششم کتاب (جذری، لگاریتمی، زاویه‌ای یا معکوس) استفاده کنید. (${basisLabel})`;
+
+    return {
+      traitName,
+      chiSquare: Math.round(chiSquare * 1e4) / 1e4,
+      df: dfChi,
+      chiTab05: Math.round(chiTab05 * 1e4) / 1e4,
+      chiTab01: Math.round(chiTab01 * 1e4) / 1e4,
+      pValue: Math.round(pValue * 1e4) / 1e4,
+      correctionFactor: Math.round(C * 1e4) / 1e4,
+      pooledVariance: Math.round(pooledVariance * 1e6) / 1e6,
+      isHomogeneous,
+      significance,
+      basis,
+      groups: groupOut,
+      note,
+    };
+  }
+
+  /** اجرای آزمون بارتلت روی داده‌های یک طرح آزمایشی برای تمامی صفات */
+  static bartlettTest(
+    data: DataRow[],
+    traits: string[],
+    designType: DesignType,
+    cfg?: ExperimentalConfig,
+  ): Record<string, BartlettResult> {
+    const out: Record<string, BartlettResult> = {};
+    const isBlockDesign =
+      designType === DesignType.RCBD ||
+      designType === DesignType.LSD ||
+      designType === DesignType.SPLIT_PLOT ||
+      (designType === DesignType.FACTORIAL && cfg?.factors?.baseDesign !== 'CRD');
+
+    traits.forEach(trait => {
+      const valid = data
+        .map(d => ({ tr: d.treatment, rep: d.rep, row: d.row, col: d.col, v: parseFloat(d.values[trait]) }))
+        .filter(d => !isNaN(d.v));
+      if (valid.length < 4) return;
+
+      // اگر چندمشاهدهای باشد، ابتدا میانگین هر واحد آزمایشی گرفته می‌شود
+      const unitMap = new Map<string, { tr: string; rep: number; vals: number[] }>();
+      valid.forEach(d => {
+        const key = designType === DesignType.LSD ? `${d.row}__${d.col}__${d.tr}` : `${d.tr}__${d.rep}`;
+        const entry = unitMap.get(key) ?? { tr: d.tr, rep: d.rep, vals: [] };
+        entry.vals.push(d.v);
+        unitMap.set(key, entry);
+      });
+      const isSub = Array.from(unitMap.values()).some(u => u.vals.length > 1);
+      const unitRows = isSub
+        ? Array.from(unitMap.values()).map(u => ({ tr: u.tr, rep: u.rep, v: mean(u.vals) }))
+        : valid.map(d => ({ tr: d.tr, rep: d.rep, v: d.v }));
+
+      // در طرح‌های بلوک‌دار، اثر بلوک از مشاهدات تعدیل می‌شود تا واریانس بلوک به غلط به عنوان ناهمگنی گزارش نشود
+      let adjustedRows = unitRows;
+      let basis: BartlettResult['basis'] = isSub ? 'unit-means' : 'within-treatment';
+      if (isBlockDesign) {
+        const grandM = mean(unitRows.map(u => u.v));
+        const blockSums: Record<number, number[]> = {};
+        unitRows.forEach(u => { (blockSums[u.rep] ??= []).push(u.v); });
+        adjustedRows = unitRows.map(u => ({
+          ...u,
+          v: u.v - (mean(blockSums[u.rep]) - grandM),
+        }));
+        basis = 'block-adjusted';
+      }
+
+      const byTrt: Record<string, number[]> = {};
+      adjustedRows.forEach(u => { (byTrt[u.tr] ??= []).push(u.v); });
+
+      const groupStats = Object.entries(byTrt)
+        .filter(([, arr]) => arr.length >= 2)
+        .map(([name, arr]) => {
+          const m = mean(arr);
+          const v = arr.reduce((s, x) => s + (x - m) ** 2, 0) / (arr.length - 1);
+          return { name, n: arr.length, df: arr.length - 1, mean: m, variance: v };
+        });
+
+      const res = StatsEngine.bartlettTestFromVariances(trait, groupStats, basis);
+      if (res) out[trait] = res;
+    });
+
+    return out;
+  }
+
   /**
    * اعتبارسنجی داده پیش از تحلیل.
    */
@@ -1713,7 +2312,26 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
     const a = cfg.factors?.factorA ?? cfg.plots?.mainPlots ?? 0;
     const b = cfg.factors?.factorB ?? cfg.plots?.subPlots ?? 0;
     const isFac = designType === DesignType.FACTORIAL || designType === DesignType.SPLIT_PLOT;
-    const expected = designType === DesignType.LSD ? t * t : isFac ? a * b * r : t * r;
+    const baseUnits = designType === DesignType.LSD ? t * t : isFac ? a * b * r : t * r;
+
+    // تشخیص خودکار تعداد نمونه فرعی در هر واحد آزمایشی (s >= 1) برای طرح‌های پایه
+    let s = Math.max(1, cfg.samplesPerUnit ?? 1);
+    if (!isFac && s === 1 && data.some(d => d.sample != null && d.sample > 1)) {
+      s = Math.max(...data.map(d => d.sample ?? 1));
+    } else if (!isFac && s === 1 && data.length > baseUnits && baseUnits > 0 && data.length % baseUnits === 0) {
+      // اگر تعداد ردیف مضرب صحیح واحدهای آزمایشی باشد و هر واحد تکرار نمونه داشته باشد
+      const unitCounts: Record<string, number> = {};
+      data.forEach(d => {
+        const key = designType === DesignType.LSD ? `${d.row}__${d.col}` : `${d.treatment}__${d.rep}`;
+        unitCounts[key] = (unitCounts[key] ?? 0) + 1;
+      });
+      const vals = Object.values(unitCounts);
+      if (vals.length === baseUnits && vals.every(c => c === vals[0] && c > 1)) {
+        s = vals[0];
+      }
+    }
+
+    const expected = isFac ? baseUnits : baseUnits * s;
 
     if (data.length !== expected && designType !== DesignType.CRD) {
       msgs.push(`تعداد مشاهده (${data.length}) با ساختار طرح انتخابی (${expected}) هم‌خوان نیست.`);
@@ -1721,9 +2339,11 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
 
     const traits = (cfg.traits && cfg.traits.length) ? cfg.traits : Object.keys(data[0].values ?? {});
     const supportsSingleMissing =
-      designType === DesignType.RCBD ||
-      designType === DesignType.LSD ||
-      designType === DesignType.SPLIT_PLOT;
+      s === 1 && (
+        designType === DesignType.RCBD ||
+        designType === DesignType.LSD ||
+        designType === DesignType.SPLIT_PLOT
+      );
     const missingByTrait = traits.map(tr => ({
       tr,
       count: data.filter(row => isNaN(parseFloat(row.values[tr]))).length,
@@ -1748,9 +2368,10 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
     } else {
       const counts: Record<string, number> = {};
       data.forEach(d => { counts[d.treatment] = (counts[d.treatment] ?? 0) + 1; });
-      const off = Object.entries(counts).filter(([, c]) => c !== r);
+      const expectedPerTrt = r * s;
+      const off = Object.entries(counts).filter(([, c]) => c !== expectedPerTrt);
       if (Object.keys(counts).length !== t && designType !== DesignType.CRD) msgs.push(`تعداد تیمارها (${Object.keys(counts).length}) با تنظیمات (${t}) نمی‌خواند.`);
-      if (off.length && designType !== DesignType.CRD) msgs.push(`تیمارهای ${off.map(([k]) => k).join('، ')} تعداد تکرار برابر ${r} ندارند.`);
+      if (off.length && designType !== DesignType.CRD) msgs.push(`تیمارهای ${off.map(([k]) => k).join('، ')} تعداد مشاهده برابر ${expectedPerTrt} (${r} بلوک × ${s} نمونه) ندارند.`);
     }
     return msgs;
   }

@@ -5,7 +5,7 @@
  * همهٔ اعداد مستقیماً از خروجی StatsEngine می‌آیند تا متن و محاسبه هم‌خوان بمانند.
  */
 import type {
-  AnalysisResult, ExperimentalConfig, DesignType, ComparisonMethod, TraitStats, AnovaResult,
+  AnalysisResult, ExperimentalConfig, DesignType, ComparisonMethod, TraitStats, AnovaResult, BartlettResult,
 } from '../types/index.js';
 
 export type BlockKind = 'text' | 'why' | 'model' | 'formula' | 'result' | 'interpret' | 'warning' | 'next';
@@ -117,19 +117,28 @@ function designDf(design: DesignType, cfg: ExperimentalConfig): string {
 }
 
 /** هشدارهای rule-based: محلی و بدون سرویس بیرونی */
-function traitWarnings(stats: TraitStats, anova: AnovaResult | undefined, cfg: ExperimentalConfig): string[] {
+function traitWarnings(
+  stats: TraitStats,
+  anova: AnovaResult | undefined,
+  cfg: ExperimentalConfig,
+  bartlett?: BartlettResult,
+): string[] {
   const out: string[] = [];
   if (stats.cv >= 30) out.push(`ضریب تغییرات ${fmt(stats.cv, 2)}٪ بالاست؛ پراکندگی زیاد است و ممکن است اثر تیمار در نویز گم شود. شرایط اجرای آزمایش را بازبینی کنید.`);
   else if (stats.cv >= 20) out.push(`ضریب تغییرات ${fmt(stats.cv, 2)}٪ نسبتاً بالاست؛ در تفسیر اختلاف‌های کوچک احتیاط کنید.`);
 
   if (!stats.isNormal) out.push(`آزمون Shapiro–Wilk نرمال بودن را رد می‌کند (W = ${fmt(stats.swW, 4)}، p = ${fmt(stats.swPValue, 4)}). ANOVA به نقض خفیف نرمالی مقاوم است، ولی برای اطمینان: تبدیل لگاریتمی/ریشه دوم یا آزمون ناپارامتری (Kruskal–Wallis) را بررسی کنید.`);
 
+  if (bartlett && !bartlett.isHomogeneous) {
+    out.push(`آزمون بارتلت ناهمگنی واریانس‌ها را نشان می‌دهد (χ² = ${fmt(bartlett.chiSquare, 3)}، df = ${bartlett.df}، p = ${fmt(bartlett.pValue, 4)}). پیش از تفسیر قطعی ANOVA، یکی از تبدیل‌های بخش ششم کتاب (جذری، لگاریتمی، زاویه‌ای یا معکوس) را اعمال کنید.`);
+  }
+
   if (stats.n < 5) out.push(`تعداد مشاهده در هر گروه کم است (n = ${stats.n})؛ توان آزمون پایین است و «عدم معنی‌داری» را نباید به معنی «نبود تفاوت» گرفت.`);
 
   if (anova) {
-    const err = anova.sources.find(s => s.source.includes('خطا') && s.source.includes('ب'));
-    const errRow = err ?? anova.sources.find(s => s.source.includes('خطا'));
-    if (errRow && errRow.df < 6) out.push(`درجهٔ آزادی خطا ${errRow.df} است (کمتر از ۶)؛ آزمون F و مقایسهٔ میانگین‌ها قدرت کافی ندارند. افزایش تکرار توصیه می‌شود.`);
+    const nonSamplingErr = anova.sources.filter(s => s.source.includes('خطا') && !s.source.includes('نمونه‌برداری'));
+    const err = nonSamplingErr.find(s => s.source.includes('ب')) ?? nonSamplingErr[0];
+    if (err && err.df < 6) out.push(`درجهٔ آزادی خطا ${err.df} است (کمتر از ۶)؛ آزمون F و مقایسهٔ میانگین‌ها قدرت کافی ندارند. افزایش تکرار توصیه می‌شود.`);
     if (anova.splitPlotErrorNote) out.push(anova.splitPlotErrorNote);
   }
 
@@ -139,11 +148,17 @@ function traitWarnings(stats: TraitStats, anova: AnovaResult | undefined, cfg: E
   return out;
 }
 
-function traitResultBlocks(trait: string, stats: TraitStats, anova: AnovaResult, cfg: ExperimentalConfig): TutorBlock[] {
+function traitResultBlocks(
+  trait: string,
+  stats: TraitStats,
+  anova: AnovaResult,
+  cfg: ExperimentalConfig,
+  bartlett?: BartlettResult,
+): TutorBlock[] {
   const blocks: TutorBlock[] = [];
-  const errRows = anova.sources.filter(s => s.source.includes('خطا'));
-  const errA = errRows.find(s => s.source.includes('الف')) ?? errRows[0];
-  const errB = errRows.find(s => s.source.includes('ب')) ?? errA;
+  const nonSamplingErr = anova.sources.filter(s => s.source.includes('خطا') && !s.source.includes('نمونه‌برداری'));
+  const errA = nonSamplingErr.find(s => s.source.includes('الف')) ?? nonSamplingErr[0];
+  const errB = nonSamplingErr.find(s => s.source.includes('ب')) ?? errA;
   // در کرت‌های خردشده، اثر کرت اصلی با خطای الف و بقیه با خطای ب آزمون می‌شوند
   const errFor = (row: any) => (errB !== errA && /اصلی|Main/.test(row.source) ? errA : errB);
   const effectRows = anova.sources.filter(s => !s.source.includes('خطا') && !s.source.includes('کل') && !s.source.includes('تکرار'));
@@ -154,8 +169,16 @@ function traitResultBlocks(trait: string, stats: TraitStats, anova: AnovaResult,
     text: `n = ${stats.n} · میانگین = ${fmt(stats.mean)} · انحراف معیار = ${fmt(stats.stdDev)} · CV = ${fmt(stats.cv, 2)}٪ · دامنه: از ${fmt(stats.min)} تا ${fmt(stats.max)}`,
   });
 
+  if (bartlett) {
+    blocks.push({
+      kind: bartlett.isHomogeneous ? 'interpret' : 'warning',
+      title: 'آزمون همگنی واریانس بارتلت',
+      text: bartlett.note,
+    });
+  }
+
   const main = effectRows[0];
-  if (main) {
+  if (main && errFor(main)) {
     const denom = errFor(main);
     blocks.push({
       kind: 'formula',
@@ -178,13 +201,19 @@ function traitResultBlocks(trait: string, stats: TraitStats, anova: AnovaResult,
     });
   }
 
-  if (errB !== errA) {
+  if (anova.subsampling) {
+    blocks.push({
+      kind: 'text',
+      title: 'تفکیک خطای آزمایشی و خطای نمونه‌برداری',
+      text: `چون از هر واحد آزمایشی ${anova.subsampling.samplesPerUnit} نمونه فرعی برداشت شده است، خطا به دو جزء «خطای آزمایشی (بین واحدها، MSE = ${fmt(anova.subsampling.msExperimentalError)})» و «خطای نمونه‌برداری (درون واحدها، MS_ES = ${fmt(anova.subsampling.msSamplingError)})» تفکیک شد. آزمون تیمارها و مقایسه میانگین‌ها دقیقاً بر مبنای خطای آزمایشی (S_X̄ = ${fmt(anova.subsampling.seMean)}، S_d̄ = ${fmt(anova.subsampling.seDiff)}) انجام می‌گیرد.`,
+    });
+  } else if (errB !== errA) {
     blocks.push({ kind: 'text', text: `این طرح دو خطا دارد: خطای کرت اصلی (الف) با MSE = ${fmt(errA.ms)} و df = ${errA.df}، و خطای کرت فرعی (ب) با MSE = ${fmt(errB.ms)} و df = ${errB.df}. مقایسهٔ عامل فرعی و اثر متقابل با خطای ب انجام می‌شود؛ استفاده از خطای الف نتیجه را محافظه‌کارانه و نادرست می‌کند.` });
   } else if (errB) {
     blocks.push({ kind: 'text', text: `میانگین مربعات خطا (MSE) = ${fmt(errB.ms)} با ${errB.df} درجهٔ آزادی — همین عدد، مقیاس مقایسهٔ میانگین‌ها (SE) را تعیین می‌کند.` });
   }
 
-  const warns = traitWarnings(stats, anova, cfg);
+  const warns = traitWarnings(stats, anova, cfg, bartlett);
   warns.forEach(w => blocks.push({ kind: 'warning', text: w }));
   return blocks;
 }
@@ -226,7 +255,7 @@ export function buildTutorReport(params: {
   const analysisBlocks: TutorBlock[] = [];
   traits.forEach(t => {
     const anova = result.anovaResults[t];
-    if (anova) analysisBlocks.push(...traitResultBlocks(t, result.traitStats[t], anova, config));
+    if (anova) analysisBlocks.push(...traitResultBlocks(t, result.traitStats[t], anova, config, result.bartlettResults?.[t]));
   });
   sections.push({ id: 'analysis', title: '۲) تجزیهٔ واریانس و تفسیر', blocks: analysisBlocks });
 

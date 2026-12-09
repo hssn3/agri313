@@ -27,6 +27,78 @@ export function gamma(x: number): number {
 }
 
 // ============================================================
+// تابع گامای ناکامل منظم‌شده P(a, x) و Q(a, x) — برای توزیع χ²
+// مطابق الگوریتم دقیق سری و کسر مسلسل Lentz (جدول ۲ کتاب ص ۳۶۵–۳۶۶)
+// ============================================================
+function gammaPSeries(a: number, x: number): number {
+  if (x <= 0) return 0;
+  const gln = lnGamma(a);
+  let ap = a;
+  let sum = 1.0 / a;
+  let del = sum;
+  for (let n = 1; n <= 200; n++) {
+    ap += 1.0;
+    del *= x / ap;
+    sum += del;
+    if (Math.abs(del) < Math.abs(sum) * 3.0e-12) break;
+  }
+  return Math.min(1, Math.max(0, sum * Math.exp(-x + a * Math.log(x) - gln)));
+}
+
+function gammaQCF(a: number, x: number): number {
+  const gln = lnGamma(a);
+  const FPMIN = 1.0e-30;
+  let b = x + 1.0 - a;
+  let c = 1.0 / FPMIN;
+  let d = 1.0 / b;
+  let h = d;
+  for (let i = 1; i <= 200; i++) {
+    const an = -i * (i - a);
+    b += 2.0;
+    d = an * d + b;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = b + an / c;
+    if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1.0 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1.0) <= 3.0e-12) break;
+  }
+  return Math.min(1, Math.max(0, Math.exp(-x + a * Math.log(x) - gln) * h));
+}
+
+export function incompleteGammaP(a: number, x: number): number {
+  if (x <= 0 || a <= 0) return 0;
+  return x < a + 1.0 ? gammaPSeries(a, x) : 1.0 - gammaQCF(a, x);
+}
+
+/** P(χ²_df <= x) */
+export function chiSquareCDF(x: number, df: number): number {
+  if (x <= 0 || df <= 0) return 0;
+  return incompleteGammaP(df / 2, x / 2);
+}
+
+/** p-value دنباله بالای توزیع کای‌دو: P(χ²_df > x) */
+export function chiSquarePValue(x: number, df: number): number {
+  if (!isFinite(x) || x <= 0 || df <= 0) return 1;
+  return Math.min(1, Math.max(0, 1 - chiSquareCDF(x, df)));
+}
+
+/** مقدار بحرانی χ²_{alpha, df} — مطابق جدول ۲ پیوست کتاب دکتر پیغمبری (ص ۳۶۵–۳۶۶) */
+export function chiSquareCritical(alpha: number, df: number): number {
+  if (df <= 0 || alpha <= 0 || alpha >= 1) return 0;
+  let lo = 0;
+  let hi = Math.max(20, df * 3);
+  while (chiSquarePValue(hi, df) > alpha && hi < 1e7) hi *= 2;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (chiSquarePValue(mid, df) > alpha) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// ============================================================
 // تابع بتای ناکامل منظم شده - Regularized Incomplete Beta
 // I(x; a, b) — با روش continued fraction (Lentz)
 // ============================================================

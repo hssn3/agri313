@@ -39,8 +39,8 @@ public_html/agri/
 │       └── admin.ts              # مدیریت کاربران، کدهای لایسنس و تنظیمات
 ├── src/                          # فرانت‌اند React + TypeScript + Tailwind (Vite -> dist/)
 │   ├── engine/
-│   │   ├── distributions.ts      # توزیع‌های دقیق F, t, Normal, Studentized Range (q), Dunnett (t')
-│   │   ├── statsEngine.ts        # موتور اصلی ANOVA (۵ طرح)، Post-Hoc (۵ روش)، کنتراست، برش، منحنی پاسخ، SAS/R
+│   │   ├── distributions.ts      # توزیع‌های دقیق F, t, χ² (Chi-Square), Normal, Studentized Range (q), Dunnett (t')
+│   │   ├── statsEngine.ts        # موتور اصلی ANOVA (۵ طرح + چندمشاهدهای Subsampling)، آزمون بارتلت، Post-Hoc (۵ روش)، کنتراست، برش، منحنی پاسخ، SAS/R
 │   │   ├── interpreter.ts        # مفسر فارسی rule-based برای گزارش نهایی
 │   │   └── tutor.ts              # گزارش آموزشی گام‌به‌گام با فرمول‌های عددی و هشدارها
 │   ├── services/

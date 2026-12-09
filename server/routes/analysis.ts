@@ -6,7 +6,7 @@ import { Router, type Request, type Response } from 'express';
 
 const router = Router();
 
-const RESERVED = new Set(['rep', 'treatment', 'row', 'col', 'factora', 'factorb']);
+const RESERVED = new Set(['rep', 'treatment', 'row', 'col', 'factora', 'factorb', 'sample', 'obs', 'subsample']);
 
 /**
  * پارس CSV مطابق RFC 4180: پشتیبانی از فیلدهای داخل گیومه، "," داخل فیلد،
@@ -75,6 +75,7 @@ router.post('/parse-csv', (req: Request, res: Response) => {
         id: `row_${i}`,
         rep: num('rep') ?? 1,
         treatment: idxOf('treatment') >= 0 ? (cols[idxOf('treatment')] ?? '').trim() : `T${i + 1}`,
+        sample: num('sample') ?? num('obs') ?? num('subsample'),
         row: num('row'),
         col: num('col'),
         factorA: num('factora'),

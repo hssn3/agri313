@@ -5,7 +5,7 @@
  */
 
 import type {
-  TraitStats, AnovaResult, PostHocResult,
+  TraitStats, AnovaResult, PostHocResult, BartlettResult,
   CorrelationMatrix, RegressionResult, DesignType, ExperimentalConfig,
 } from '../types/index.js';
 
@@ -79,9 +79,15 @@ export function interpretAnova(anova: AnovaResult, designType: DesignType): stri
     );
   });
 
-  // خطای آزمایش (در کرت‌های خردشده هر دو خطای الف و ب گزارش می‌شود)
+  // خطای آزمایش (در کرت‌های خردشده هر دو خطای الف و ب و در چندمشاهدهای خطای آزمایشی + نمونه‌برداری گزارش می‌شود)
   const errRows = anova.sources.filter(s => s.source.includes('خطا') || s.source.toLowerCase().includes('error'));
-  if (errRows.length > 1) {
+  if (anova.subsampling) {
+    parts.push(
+      `این آزمایش به صورت چندمشاهدهای (با ${anova.subsampling.samplesPerUnit} نمونه فرعی در هر واحد آزمایشی) تجزیه شد؛ ` +
+      `میانگین مربعات خطای آزمایشی برابر ${anova.subsampling.msExperimentalError.toFixed(4)} و میانگین مربعات خطای نمونه‌برداری برابر ` +
+      `${anova.subsampling.msSamplingError.toFixed(4)} بود (F_E = ${anova.subsampling.fExperimentalError.toFixed(3)}، S_X̄ = ${anova.subsampling.seMean.toFixed(4)}، S_d̄ = ${anova.subsampling.seDiff.toFixed(4)}).`
+    );
+  } else if (errRows.length > 1) {
     parts.push(
       `میانگین مربعات خطای کرت اصلی (MSE_a) برابر با ${errRows[0].ms.toFixed(4)} (df = ${errRows[0].df}) ` +
       `و میانگین مربعات خطای کرت فرعی (MSE_b) برابر با ${errRows[1].ms.toFixed(4)} (df = ${errRows[1].df}) بود.`
@@ -257,13 +263,14 @@ export function generateFullReport(params: {
   traitStats: Record<string, TraitStats>;
   anovaResults: Record<string, AnovaResult>;
   postHocResults: Record<string, PostHocResult>;
+  bartlettResults?: Record<string, BartlettResult>;
   correlationMatrix?: CorrelationMatrix;
   regressionResults?: RegressionResult[];
 }): string {
   const {
     designType, designTitle, config,
     traitStats, anovaResults, postHocResults,
-    correlationMatrix, regressionResults,
+    bartlettResults, correlationMatrix, regressionResults,
   } = params;
 
   const sections: string[] = [];
@@ -272,14 +279,18 @@ export function generateFullReport(params: {
   sections.push(`## نتایج و بحث\n`);
   sections.push(
     `این آزمایش در قالب ${designTitle} با ${config.treatments} تیمار، ` +
-    `${config.replications} تکرار برای ${config.traits.length} صفت مورد بررسی انجام شد.\n`
+    `${config.replications} تکرار` +
+    `${(config.samplesPerUnit ?? 1) > 1 ? ` و ${config.samplesPerUnit} نمونه فرعی در هر واحد آزمایشی` : ''}` +
+    ` برای ${config.traits.length} صفت مورد بررسی انجام شد.\n`
   );
 
-  // بخش آمار توصیفی
-  sections.push(`### ۱. آمار توصیفی\n`);
+  // بخش آمار توصیفی و پیش‌فرض‌ها (نرمالیته + بارتلت)
+  sections.push(`### ۱. آمار توصیفی و بررسی پیش‌فرض‌های آماری\n`);
   config.traits.forEach(trait => {
     const s = traitStats[trait];
     if (s) sections.push(interpretDescriptive(s) + '\n');
+    const bt = bartlettResults?.[trait];
+    if (bt) sections.push(bt.note + '\n');
   });
 
   // بخش تجزیه واریانس

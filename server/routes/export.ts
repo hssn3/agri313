@@ -49,6 +49,34 @@ router.post('/excel', async (req: Request, res: Response) => {
       });
     });
 
+    // آزمون همگنی واریانس بارتلت در انتهای شیت ۱
+    const bartlettEntries = Object.values(analysisResult.bartlettResults || {}) as any[];
+    if (bartlettEntries.length > 0) {
+      ws1.addRow({});
+      ws1.addRow({
+        trait: 'آزمون بارتلت (همگنی واریانس)',
+        n: 'df',
+        mean: 'χ² محاسبه',
+        sd: 'χ² جدول 5%',
+        var: 'χ² جدول 1%',
+        cv: 'p-value',
+        min: 'S²p ادغام‌شده',
+        max: 'نتیجه',
+      });
+      bartlettEntries.forEach((bt: any) => {
+        ws1.addRow({
+          trait: bt.traitName,
+          n: bt.df,
+          mean: round4(bt.chiSquare),
+          sd: round4(bt.chiTab05),
+          var: round4(bt.chiTab01),
+          cv: round4(bt.pValue),
+          min: round4(bt.pooledVariance),
+          max: bt.isHomogeneous ? 'همگن (ns)' : `ناهمگن (${bt.significance})`,
+        });
+      });
+    }
+
     // ── Sheet 2: ANOVA ────────────────────────────────────
     const ws2 = wb.addWorksheet('تجزیه واریانس (ANOVA)');
     ws2.views = [{ rightToLeft: true }];
@@ -87,6 +115,7 @@ router.post('/excel', async (req: Request, res: Response) => {
       if (a.cv != null) metaParts.push(`CV=${round2(a.cv)}%`);
       if (a.cvA != null && a.cvB != null) metaParts.push(`CV(a)=${round2(a.cvA)}% | CV(b)=${round2(a.cvB)}%`);
       if (a.relativeEfficiency != null) metaParts.push(`RE=${round2(a.relativeEfficiency)}%`);
+      if (a.subsampling) metaParts.push(`چندمشاهدهای s=${a.subsampling.samplesPerUnit} | SS_EU=${round4(a.subsampling.ssEU)} | S_X̄=${round4(a.subsampling.seMean)} | S_d̄=${round4(a.subsampling.seDiff)}`);
       if (a.missingPlot) metaParts.push(`برآورد داده گمشده=${a.missingPlot.estimatedValue}`);
       if (metaParts.length) {
         ws2.addRow({ trait: a.traitName, source: metaParts.join('  |  ') });

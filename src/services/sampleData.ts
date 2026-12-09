@@ -325,6 +325,112 @@ const SPLIT_PLOT_SAMPLE: SampleDataset = {
   ],
 };
 
+// ================================================================
+// ۲-ب) CRD چندمشاهدهای (Subsampling) — مثال ۳-۳ کتاب (ص ۴۷–۴۸، جدول ۸-۳ و ۹-۳)
+// ================================================================
+export const CRD_SUBSAMPLING_SAMPLE: SampleDataset = {
+  id: 'crd_subsampling',
+  title: 'مقایسه سه نوع مایه پنیر در طرح کاملاً تصادفی چندمشاهدهای (۲ نمونه در هر واحد)',
+  cleanTitle: 'مقایسه ۳ مایه پنیر (CRD چندمشاهدهای s=2)',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۳-۹، ص ۴۷–۴۸',
+  description: 'مثال ۳-۳ کتاب (جدول ۸-۳ و ۹-۳): ۳ مایه پنیر (A, B, C) در ۲ تکرار و ۲ نمونه فرعی (کارشناس) در هر واحد. SS_t=41.17، SS_E=4.50، SS_ES=2.00، F تیمار=13.72*',
+  cleanDescription: '۳ تیمار در ۲ تکرار با ۲ نمونه فرعی در هر واحد آزمایشی (تجزیه خطای آزمایشی و خطای نمونه‌برداری)',
+  bookChapter: 'بخش ۳-۹: طرح کاملاً تصادفی با بیش از یک مشاهده در هر واحد آزمایشی (ص ۴۶)',
+  bookPage: 47,
+  config: {
+    treatments: 3,
+    replications: 2,
+    samplesPerUnit: 2,
+    traits: ['Score'],
+    traitLabels: { Score: 'نمره کیفیت پنیر (کارشناس)' },
+    researchTitle: 'مقایسه سه نوع مایه پنیر با نمونه‌برداری درون واحد آزمایشی',
+    researcherName: 'پژوهشگر نمونه',
+    bookReference: 'بخش ۳-۹، مثال ۳-۳، ص ۴۷',
+  },
+  data: [
+    // مایه A
+    { id: 'cs_1', rep: 1, sample: 1, treatment: 'مایه A', values: { Score: '2' } },
+    { id: 'cs_2', rep: 1, sample: 2, treatment: 'مایه A', values: { Score: '3' } },
+    { id: 'cs_3', rep: 2, sample: 1, treatment: 'مایه A', values: { Score: '3' } },
+    { id: 'cs_4', rep: 2, sample: 2, treatment: 'مایه A', values: { Score: '3' } },
+    // مایه B
+    { id: 'cs_5', rep: 1, sample: 1, treatment: 'مایه B', values: { Score: '5' } },
+    { id: 'cs_6', rep: 1, sample: 2, treatment: 'مایه B', values: { Score: '6' } },
+    { id: 'cs_7', rep: 2, sample: 1, treatment: 'مایه B', values: { Score: '4' } },
+    { id: 'cs_8', rep: 2, sample: 2, treatment: 'مایه B', values: { Score: '3' } },
+    // مایه C
+    { id: 'cs_9', rep: 1, sample: 1, treatment: 'مایه C', values: { Score: '7' } },
+    { id: 'cs_10', rep: 1, sample: 2, treatment: 'مایه C', values: { Score: '7' } },
+    { id: 'cs_11', rep: 2, sample: 1, treatment: 'مایه C', values: { Score: '7' } },
+    { id: 'cs_12', rep: 2, sample: 2, treatment: 'مایه C', values: { Score: '8' } },
+  ],
+};
+
+// ================================================================
+// ۳-ج) RCBD چندمشاهدهای (Subsampling) — تمرین ۱۲-۴ کتاب (ص ۱۱۰)
+// ================================================================
+export const RCBD_SUBSAMPLING_SAMPLE: SampleDataset = {
+  id: 'rcbd_subsampling',
+  title: 'اثر مکمل‌های جیره غذایی بر اضافه وزن بره در RCBD چندمشاهدهای (۳ بره در هر واحد)',
+  cleanTitle: 'مکمل جیره بره (RCBD چندمشاهدهای s=3)',
+  source: 'کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری — بخش ۴، تمرین ۱۲-۴، ص ۱۱۰',
+  description: 'تمرین ۱۲-۴ کتاب: ۴ جیره غذایی (ذرت، جو و ذرت، جو، جیره پایه) در ۳ بلوک (دوره اجرا) و ۳ بره (نمونه فرعی) در هر واحد آزمایشی (۳۶ مشاهده)',
+  cleanDescription: '۴ جیره غذایی در ۳ بلوک با ۳ نمونه فرعی (بره) در هر واحد آزمایشی — تفکیک خطای آزمایشی و خطای نمونه‌برداری',
+  bookChapter: 'بخش ۴-۷ و ۴-۸: طرح بلوک کامل تصادفی چندمشاهدهای (ص ۱۰۰ و ۱۱۰)',
+  bookPage: 110,
+  config: {
+    treatments: 4,
+    replications: 3,
+    samplesPerUnit: 3,
+    traits: ['WeightGain'],
+    traitLabels: { WeightGain: 'اضافه وزن بره (کیلوگرم)' },
+    researchTitle: 'اثر مکمل‌های ذرت و جو بر اضافه وزن بره در RCBD چندمشاهدهای',
+    researcherName: 'پژوهشگر نمونه',
+    bookReference: 'بخش ۴، تمرین ۱۲-۴، ص ۱۱۰',
+  },
+  data: [
+    // بلوک ۱
+    { id: 'rs_1', rep: 1, sample: 1, treatment: 'A (ذرت)', values: { WeightGain: '25' } },
+    { id: 'rs_2', rep: 1, sample: 2, treatment: 'A (ذرت)', values: { WeightGain: '24' } },
+    { id: 'rs_3', rep: 1, sample: 3, treatment: 'A (ذرت)', values: { WeightGain: '26' } },
+    { id: 'rs_4', rep: 1, sample: 1, treatment: 'B (جو و ذرت)', values: { WeightGain: '27' } },
+    { id: 'rs_5', rep: 1, sample: 2, treatment: 'B (جو و ذرت)', values: { WeightGain: '26' } },
+    { id: 'rs_6', rep: 1, sample: 3, treatment: 'B (جو و ذرت)', values: { WeightGain: '26' } },
+    { id: 'rs_7', rep: 1, sample: 1, treatment: 'C (جو)', values: { WeightGain: '18' } },
+    { id: 'rs_8', rep: 1, sample: 2, treatment: 'C (جو)', values: { WeightGain: '19' } },
+    { id: 'rs_9', rep: 1, sample: 3, treatment: 'C (جو)', values: { WeightGain: '20' } },
+    { id: 'rs_10', rep: 1, sample: 1, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '20' } },
+    { id: 'rs_11', rep: 1, sample: 2, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '19' } },
+    { id: 'rs_12', rep: 1, sample: 3, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '20' } },
+    // بلوک ۲
+    { id: 'rs_13', rep: 2, sample: 1, treatment: 'A (ذرت)', values: { WeightGain: '22' } },
+    { id: 'rs_14', rep: 2, sample: 2, treatment: 'A (ذرت)', values: { WeightGain: '21' } },
+    { id: 'rs_15', rep: 2, sample: 3, treatment: 'A (ذرت)', values: { WeightGain: '23' } },
+    { id: 'rs_16', rep: 2, sample: 1, treatment: 'B (جو و ذرت)', values: { WeightGain: '24' } },
+    { id: 'rs_17', rep: 2, sample: 2, treatment: 'B (جو و ذرت)', values: { WeightGain: '23' } },
+    { id: 'rs_18', rep: 2, sample: 3, treatment: 'B (جو و ذرت)', values: { WeightGain: '22' } },
+    { id: 'rs_19', rep: 2, sample: 1, treatment: 'C (جو)', values: { WeightGain: '16' } },
+    { id: 'rs_20', rep: 2, sample: 2, treatment: 'C (جو)', values: { WeightGain: '14' } },
+    { id: 'rs_21', rep: 2, sample: 3, treatment: 'C (جو)', values: { WeightGain: '15' } },
+    { id: 'rs_22', rep: 2, sample: 1, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '18' } },
+    { id: 'rs_23', rep: 2, sample: 2, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '19' } },
+    { id: 'rs_24', rep: 2, sample: 3, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '18' } },
+    // بلوک ۳
+    { id: 'rs_25', rep: 3, sample: 1, treatment: 'A (ذرت)', values: { WeightGain: '23' } },
+    { id: 'rs_26', rep: 3, sample: 2, treatment: 'A (ذرت)', values: { WeightGain: '21' } },
+    { id: 'rs_27', rep: 3, sample: 3, treatment: 'A (ذرت)', values: { WeightGain: '21' } },
+    { id: 'rs_28', rep: 3, sample: 1, treatment: 'B (جو و ذرت)', values: { WeightGain: '22' } },
+    { id: 'rs_29', rep: 3, sample: 2, treatment: 'B (جو و ذرت)', values: { WeightGain: '23' } },
+    { id: 'rs_30', rep: 3, sample: 3, treatment: 'B (جو و ذرت)', values: { WeightGain: '23' } },
+    { id: 'rs_31', rep: 3, sample: 1, treatment: 'C (جو)', values: { WeightGain: '15' } },
+    { id: 'rs_32', rep: 3, sample: 2, treatment: 'C (جو)', values: { WeightGain: '14' } },
+    { id: 'rs_33', rep: 3, sample: 3, treatment: 'C (جو)', values: { WeightGain: '14' } },
+    { id: 'rs_34', rep: 3, sample: 1, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '18' } },
+    { id: 'rs_35', rep: 3, sample: 2, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '18' } },
+    { id: 'rs_36', rep: 3, sample: 3, treatment: 'D (جیره پایه - شاهد)', values: { WeightGain: '18' } },
+  ],
+};
+
 export const SAMPLE_DATA: Record<string, SampleDataset> = {
   CRD: CRD_SAMPLE,
   RCBD: RCBD_SAMPLE,
@@ -338,8 +444,8 @@ export function getSampleData(designType: DesignType): SampleDataset | null {
 }
 
 export function getSampleDatasetsForDesign(designType: DesignType): SampleDataset[] {
-  if (designType === 'CRD') return [CRD_SAMPLE, CRD_UNBALANCED_SAMPLE];
-  if (designType === 'RCBD') return [RCBD_SAMPLE, RCBD_MISSING_SAMPLE];
+  if (designType === 'CRD') return [CRD_SAMPLE, CRD_UNBALANCED_SAMPLE, CRD_SUBSAMPLING_SAMPLE];
+  if (designType === 'RCBD') return [RCBD_SAMPLE, RCBD_MISSING_SAMPLE, RCBD_SUBSAMPLING_SAMPLE];
   const primary = SAMPLE_DATA[designType];
   return primary ? [primary] : [];
 }
