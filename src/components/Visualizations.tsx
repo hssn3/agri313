@@ -6,6 +6,7 @@ import {
 import { AnalysisResult, DataRow } from '../types';
 import { parseNum } from '../engine/statsEngine';
 import { BookRefLink } from '../contexts/BookRefContext';
+import { MathFormula, FormulaSymbolChips, MATH_SYMBOLS } from './MathFormula';
 
 interface Props {
   data?: DataRow[];
@@ -224,19 +225,33 @@ export const Visualizations: React.FC<Props> = ({ data = [], result }) => {
       {firstReg && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
           <div className="flex items-start justify-between flex-wrap gap-2">
-            <div>
+            <div className="space-y-1.5 min-w-0 flex-1">
               <h4 className="font-black text-slate-800 dark:text-white text-sm">
                 📉 رگرسیون خطی و منحنی پاسخ درجه دوم ({firstReg.independentTrait} ← {firstReg.dependentTrait})
               </h4>
-              <p className="text-xs text-slate-500 mt-1 font-mono" dir="ltr">
-                Linear: {firstReg.equation} (R² = {firstReg.rSquare.toFixed(4)})
-              </p>
-              {firstQuad && (
-                <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-0.5 font-mono" dir="ltr">
-                  Quadratic: {firstQuad.equation} (R² = {firstQuad.rSquare.toFixed(4)}
-                  {firstQuad.optimalX !== undefined ? ` | Opt X = ${firstQuad.optimalX.toFixed(3)}` : ''})
-                </p>
-              )}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap text-xs">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 overflow-x-auto max-w-full">
+                  <strong className="shrink-0">مدل خطی (Linear):</strong>
+                  <MathFormula tex={firstReg.equation} />
+                  <span className="text-slate-400">|</span>
+                  <MathFormula tex={`R^2 = ${firstReg.rSquare.toFixed(4)}`} />
+                </span>
+                {firstQuad && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 overflow-x-auto max-w-full">
+                    <strong className="shrink-0">منحنی درجه دوم (Quadratic):</strong>
+                    <MathFormula tex={firstQuad.equation} />
+                    <span className="text-slate-400">|</span>
+                    <MathFormula tex={`R^2 = ${firstQuad.rSquare.toFixed(4)}`} />
+                    {firstQuad.optimalX !== undefined && (
+                      <>
+                        <span className="text-slate-400">|</span>
+                        <span className="font-bold">نقطه بهینه (Opt X) = <span className="font-mono">{firstQuad.optimalX.toFixed(3)}</span></span>
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+              <FormulaSymbolChips symbols={[MATH_SYMBOLS.y_hat, MATH_SYMBOLS.R2, MATH_SYMBOLS.r_corr]} />
             </div>
             <BookRefLink label="بخش نهم: منحنی پاسخ درجه دوم" page={266} />
           </div>

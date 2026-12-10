@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BOOK_URL } from '../services/apiBase';
 import { useBookRef, BookRefLink, getBookPageUrl } from '../contexts/BookRefContext';
+import { MathFormula, FormulaSymbolChips, BilingualGlossaryBox, MATH_SYMBOLS } from './MathFormula';
 
 interface Props {
   isOpen: boolean;
@@ -235,25 +236,27 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
           {activeTab === 'anova' && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-indigo-600 dark:text-indigo-400">۱. فاکتور تصحیح (Correction Factor - CF)</h4>
+                    <h4 className="font-bold text-indigo-600 dark:text-indigo-400">۱. ضریب تصحیح (Correction Factor — CF)</h4>
                     <BookRefLink label="ص ۳۰" page={30} />
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    فرمول: <code className="font-mono bg-indigo-100 dark:bg-indigo-950 px-1 py-0.5 rounded">CF = G² / N</code>
-                  </p>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    نشان‌دهنده انحراف واریانس اثر میانگین کل از صفر است. این مقدار باید از تمام مجموع مربعات ناخالص کسر شود تا مجموع انحرافات خالص حول میانگین به دست آید.
+                  <div className="bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/50 py-2 px-3 text-indigo-700 dark:text-indigo-300">
+                    <MathFormula tex="CF = \frac{G^2}{N}" block className="text-base sm:text-lg" />
+                  </div>
+                  <FormulaSymbolChips symbols={[MATH_SYMBOLS.CF, MATH_SYMBOLS.G, MATH_SYMBOLS.N]} />
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    نشان‌دهنده سهم میانگین کل در مجموع مربعات ناخالص است. این مقدار از تمام مجموع مربعات ناخالص کسر می‌شود تا مجموع مربعات خالص انحرافات حول میانگین به دست آید.
                   </p>
                 </div>
 
-                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-                  <h4 className="font-bold text-emerald-600 dark:text-emerald-400">۲. ضریب تغییرات آزمایشی (CV%)</h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    فرمول: <code className="font-mono bg-emerald-100 dark:bg-emerald-950 px-1 py-0.5 rounded">CV% = (√MS_Error ÷ X̄) × 100</code>
-                  </p>
-                  <p className="text-xs text-slate-500 leading-relaxed">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                  <h4 className="font-bold text-emerald-600 dark:text-emerald-400">۲. ضریب تغییرات آزمایشی (Coefficient of Variation — CV%)</h4>
+                  <div className="bg-white dark:bg-slate-900 rounded-xl border border-emerald-100 dark:border-emerald-900/50 py-2 px-3 text-emerald-700 dark:text-emerald-300">
+                    <MathFormula tex="CV = \frac{\sqrt{MS_E}}{\bar{y}} \times 100" block className="text-base sm:text-lg" />
+                  </div>
+                  <FormulaSymbolChips symbols={[MATH_SYMBOLS.CV, MATH_SYMBOLS.MS_E, MATH_SYMBOLS.y_bar]} />
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     مهم‌ترین شاخص دقت آزمایش در علوم کشاورزی:
                     <br />• <strong>زیر ۱۰٪:</strong> دقت عالی آزمایش و یکنواختی کامل
                     <br />• <strong>۱۰ تا ۲۰٪:</strong> دقت نرمال و قابل قبول مزرعه‌ای
@@ -261,26 +264,38 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
                   </p>
                 </div>
 
-                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-amber-600 dark:text-amber-400">۳. امید ریاضی میانگین مربعات (EMS)</h4>
+                    <h4 className="font-bold text-amber-600 dark:text-amber-400">۳. امید ریاضی میانگین مربعات (Expected Mean Square — EMS)</h4>
                     <BookRefLink label="ص ۳۳ و ۳۱۹" page={33} />
                   </div>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    امید ریاضی نشان می‌دهد هر میانگین مربعات چه مؤلفه‌های واریانسی را تخمین می‌زند. مبنای انتخاب مخرج کسر F در تمام طرح‌ها بر اساس EMS تعیین می‌شود تا تنها اثر فرضیه مورد نظر در صورت کسر باقی بماند.
+                  <div className="bg-white dark:bg-slate-900 rounded-xl border border-amber-100 dark:border-amber-900/50 py-2 px-3 text-amber-800 dark:text-amber-300">
+                    <MathFormula tex="EMS_{trt} = \sigma_e^2 + r \cdot \sigma_t^2" block className="text-sm sm:text-base" />
+                  </div>
+                  <FormulaSymbolChips symbols={[MATH_SYMBOLS.EMS, MATH_SYMBOLS.sigma, MATH_SYMBOLS.r]} />
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    امید ریاضی نشان می‌دهد هر میانگین مربعات چه مؤلفه‌های واریانسی را تخمین می‌زند. مبنای انتخاب مخرج کسر <MathFormula tex="F" /> در تمام طرح‌ها بر اساس <MathFormula tex="EMS" /> تعیین می‌شود تا تنها اثر فرضیه مورد نظر در صورت کسر باقی بماند.
                   </p>
                 </div>
 
-                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-                  <h4 className="font-bold text-purple-600 dark:text-purple-400">۴. آزمون F و سطوح معنی‌داری</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    نسبت F محاسبه‌شده با مقادیر بحرانی توزیع F در سطوح ۵٪ و ۱٪ مقایسه می‌شود:
-                    <br />• اگر <code className="font-mono">F &gt; F_0.01</code>: اختلاف بسیار معنی‌دار (** P &lt; 0.01)
-                    <br />• اگر <code className="font-mono">F &gt; F_0.05</code>: اختلاف معنی‌دار (* P &lt; 0.05)
-                    <br />• اگر <code className="font-mono">F &le; F_0.05</code>: عدم تفاوت معنی‌دار (ns)
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                  <h4 className="font-bold text-purple-600 dark:text-purple-400">۴. آزمون F (فیشر) و سطوح معنی‌داری</h4>
+                  <div className="bg-white dark:bg-slate-900 rounded-xl border border-purple-100 dark:border-purple-900/50 py-2 px-3 text-purple-700 dark:text-purple-300">
+                    <MathFormula tex="F = \frac{MS_{trt}}{MS_E}" block className="text-base sm:text-lg" />
+                  </div>
+                  <FormulaSymbolChips symbols={[MATH_SYMBOLS.F, MATH_SYMBOLS.MS_trt, MATH_SYMBOLS.MS_E]} />
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    نسبت <MathFormula tex="F" /> محاسبه‌شده با مقادیر بحرانی جدول توزیع F در سطوح ۵٪ و ۱٪ مقایسه می‌شود:
+                    <br />• اگر <MathFormula tex="F > F_{0.01}" className="font-bold text-green-700 dark:text-green-400" /> : اختلاف بسیار معنی‌دار (<code>**</code> ، p &lt; 0.01)
+                    <br />• اگر <MathFormula tex="F > F_{0.05}" className="font-bold text-amber-700 dark:text-amber-400" /> : اختلاف معنی‌دار (<code>*</code> ، p &lt; 0.05)
+                    <br />• اگر <MathFormula tex="F \le F_{0.05}" className="font-bold text-slate-600 dark:text-slate-300" /> : عدم تفاوت معنی‌دار (<code>ns</code>)
                   </p>
                 </div>
               </div>
+              <BilingualGlossaryBox
+                title="📖 فرهنگ جامع مخفف‌های جدول ANOVA (فارسی و انگلیسی)"
+                symbolKeys={['SOV', 'df', 'SS', 'MS', 'EMS', 'F', 'CF', 'CV', 'RE', 'y_bar', 'G', 'N']}
+              />
             </div>
           )}
 
@@ -289,111 +304,158 @@ export const ComprehensiveBookGuide: React.FC<Props> = ({ isOpen, onClose }) => 
             <div className="space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <p className="text-xs text-slate-500 font-bold">
-                  راهنمای انتخاب آزمون مقایسه میانگین تیمارها:
+                  راهنمای انتخاب آزمون مقایسه میانگین تیمارها (Post-Hoc Mean Comparisons):
                 </p>
                 <BookRefLink label="بخش ۳-۷ (ص ۳۵-۴۲)" page={35} />
               </div>
               <div className="space-y-3">
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-blue-700 dark:text-blue-300">۱. آزمون چنددامنه‌ای دانکن (Duncan&apos;s MRT)</h4>
+                    <h4 className="font-bold text-blue-700 dark:text-blue-300">۱. آزمون چنددامنه‌ای دانکن (Duncan&apos;s Multiple Range Test — MRT)</h4>
                     <BookRefLink label="ص ۳۷" page={37} />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5">
+                    <MathFormula tex="LSR_p = q_{\alpha_p,\, p,\, df_E} \cdot \sqrt{\frac{MS_E}{r}}" block className="text-sm sm:text-base text-blue-800 dark:text-blue-300" />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     محبوب‌ترین آزمون در مقالات کشاورزی و باغبانی. سطح معنی‌داری بر اساس فاصله میانگین‌ها (Span) تعدیل می‌شود. قدرت تفکیک بالاتری نسبت به توکی دارد و گروه‌بندی حروفی دقیقی ارائه می‌دهد.
                   </p>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-emerald-700 dark:text-emerald-300">۲. آزمون توکی (Tukey HSD)</h4>
+                    <h4 className="font-bold text-emerald-700 dark:text-emerald-300">۲. آزمون توکی (Tukey&apos;s Honestly Significant Difference — HSD)</h4>
                     <BookRefLink label="ص ۳۹" page={39} />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5">
+                    <MathFormula tex="HSD = q_{\alpha,\, t,\, df_E} \cdot \sqrt{\frac{MS_E}{r}}" block className="text-sm sm:text-base text-emerald-800 dark:text-emerald-300" />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     محافظه‌کارانه‌ترین آزمون با کنترل خطای خانواده‌ای (Family-wise Error Rate). برای همه مقایسه‌ها یک تفاوت بحرانی ثابت (HSD) محاسبه می‌کند.
                   </p>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-amber-700 dark:text-amber-300">۳. آزمون حداقل اختلاف معنی‌دار (LSD)</h4>
+                    <h4 className="font-bold text-amber-700 dark:text-amber-300">۳. آزمون حداقل اختلاف معنی‌دار (Least Significant Difference — LSD)</h4>
                     <BookRefLink label="ص ۳۵" page={35} />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5">
+                    <MathFormula tex="LSD = t_{\alpha/2,\, df_E} \cdot \sqrt{\frac{2 \cdot MS_E}{r}}" block className="text-sm sm:text-base text-amber-800 dark:text-amber-300" />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     حساس‌ترین آزمون با بالاترین توان آماری (کمترین احتمال خطای نوع دوم)، اما اگر تعداد تیمارها از ۵ بیشتر باشد، ریسک خطای نوع اول افزایش می‌یابد. فقط پس از معنی‌دار شدن F مجاز است (Protected LSD).
                   </p>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-indigo-700 dark:text-indigo-300">۴. آزمون استیودنت-نیومن-کولز (SNK)</h4>
+                    <h4 className="font-bold text-indigo-700 dark:text-indigo-300">۴. آزمون استیودنت-نیومن-کولز (Student-Newman-Keuls — SNK)</h4>
                     <BookRefLink label="ص ۴۱" page={41} />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5">
+                    <MathFormula tex="W_p = q_{\alpha,\, p,\, df_E} \cdot \sqrt{\frac{MS_E}{r}}" block className="text-sm sm:text-base text-indigo-800 dark:text-indigo-300" />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     آزمونی مرحله‌ای و دامنه‌ای با دقت مابین دانکن و توکی؛ از مقادیر بحرانی توزیع q در سطح ثابت ۵٪ متناسب با فاصله رتبه‌ای تیمارها استفاده می‌کند.
                   </p>
                 </div>
 
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-rose-700 dark:text-rose-300">۵. آزمون دانت (Dunnett&apos;s Test)</h4>
+                    <h4 className="font-bold text-rose-700 dark:text-rose-300">۵. آزمون دانت (Dunnett&apos;s Test — مقایسه با شاهد)</h4>
                     <BookRefLink label="ص ۴۲" page={42} />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5">
+                    <MathFormula tex="D = d_{\alpha,\, t-1,\, df_E} \cdot \sqrt{\frac{2 \cdot MS_E}{r}}" block className="text-sm sm:text-base text-rose-800 dark:text-rose-300" />
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     تنها آزمونی که منحصراً برای مقایسه تیمارها با تیمار شاهد (Control) طراحی شده است و مقایسه‌های غیرضروری بین تیمارها را انجام نمی‌دهد.
                   </p>
                 </div>
               </div>
+              <FormulaSymbolChips symbols={[MATH_SYMBOLS.LSR, MATH_SYMBOLS.HSD, MATH_SYMBOLS.LSD, MATH_SYMBOLS.SNK, MATH_SYMBOLS.Dunnett_D, MATH_SYMBOLS.MS_E, MATH_SYMBOLS.df_E, MATH_SYMBOLS.r]} />
             </div>
           )}
 
           {/* TAB 5: داده گمشده و تبدیل‌ها */}
           {activeTab === 'transforms' && (
             <div className="space-y-4">
-              <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2">
+              <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h4 className="font-bold text-amber-900 dark:text-amber-200 text-sm">برآورد داده گمشده با فرمول یتس (Yates)</h4>
+                  <h4 className="font-bold text-amber-900 dark:text-amber-200 text-sm">برآورد داده گمشده با فرمول یتس و اندرسون (Missing Plot Estimation)</h4>
                   <BookRefLink label="ص ۹۳، ۱۳۲ و ۳۲۴" page={93} />
                 </div>
                 <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                  اگر در مزرعه بر اثر آفت، سیل یا خطای انسانی یک کرت از بین برود، مقدار آن بر اساس فرمول یتس برآورد می‌شود و پس از برآورد، ۱ درجه آزادی از خطای آزمایشی و کل کسر می‌گردد:
+                  اگر در مزرعه بر اثر آفت، سیل یا خطای انسانی یک کرت از بین برود، مقدار آن بر اساس فرمول یتس (در RCBD و مربع لاتین) یا اندرسون (در کرت‌های خردشده) برآورد شده و پس از برآورد، ۱ درجه آزادی از خطای آزمایشی و کل کسر می‌گردد:
                 </p>
-                <div className="font-mono bg-white dark:bg-black/30 p-2 rounded text-xs text-center font-bold" dir="ltr">
-                  RCBD: Y = (r·B + t·T - G&apos;) ÷ [(r-1)(t-1)]
+                <div className="grid grid-cols-1 gap-2.5">
+                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-amber-200/80 dark:border-amber-800/60 space-y-1">
+                    <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">۱. طرح بلوک‌های کامل تصادفی (RCBD):</div>
+                    <MathFormula tex="Y = \frac{r \cdot B + t \cdot T - G'}{(r - 1)(t - 1)}" block className="text-sm sm:text-base text-slate-900 dark:text-white" />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-amber-200/80 dark:border-amber-800/60 space-y-1">
+                    <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">۲. طرح مربع لاتین (LSD):</div>
+                    <MathFormula tex="Y = \frac{r(R + C + T) - 2G'}{(r - 1)(r - 2)}" block className="text-sm sm:text-base text-slate-900 dark:text-white" />
+                  </div>
+                  <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-amber-200/80 dark:border-amber-800/60 space-y-1">
+                    <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">۳. طرح کرت‌های خردشده (Split-Plot — فرمول اندرسون):</div>
+                    <MathFormula tex="Y = \frac{r \cdot W + b \cdot (AB)_{ij} - A_i}{(r - 1)(b - 1)}" block className="text-sm sm:text-base text-slate-900 dark:text-white" />
+                  </div>
                 </div>
-                <div className="font-mono bg-white dark:bg-black/30 p-2 rounded text-xs text-center font-bold" dir="ltr">
-                  LSD: Y = [r(R + C + T) - 2G&apos;] ÷ [(r-1)(r-2)]
-                </div>
-                <div className="font-mono bg-white dark:bg-black/30 p-2 rounded text-xs text-center font-bold" dir="ltr">
-                  Split-Plot: Y = (r·P + b·AB - A) ÷ [(r-1)(b-1)]
-                </div>
+                <FormulaSymbolChips
+                  symbols={[
+                    MATH_SYMBOLS.Y_miss,
+                    MATH_SYMBOLS.r,
+                    MATH_SYMBOLS.t,
+                    MATH_SYMBOLS.b,
+                    MATH_SYMBOLS.B_miss,
+                    MATH_SYMBOLS.T_miss,
+                    MATH_SYMBOLS.R_miss,
+                    MATH_SYMBOLS.C_miss,
+                    MATH_SYMBOLS.W_miss,
+                    MATH_SYMBOLS.G_prime,
+                  ]}
+                />
               </div>
 
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2.5 pt-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h4 className="font-bold text-slate-800 dark:text-white text-xs">تبدیل‌های داده‌ها در صورت عدم نرمالی یا ناهمگنی واریانس:</h4>
+                  <h4 className="font-bold text-slate-800 dark:text-white text-xs sm:text-sm">تبدیل‌های داده‌ها (Data Transformations) در صورت عدم نرمالی یا ناهمگنی واریانس:</h4>
                   <BookRefLink label="بخش ششم (ص ۱۶۵)" page={165} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <strong className="text-emerald-600 dark:text-emerald-400">تبدیل رادیکالی (√):</strong>
-                    <p className="text-slate-500 mt-1">برای داده‌های شمارشی با توزیع پواسون (تعداد علف‌های هرز، آفت در بوته، تعداد کرت‌های سبز شده).</p>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-emerald-600 dark:text-emerald-400">تبدیل رادیکالی (Square Root):</strong>
+                      <MathFormula tex="Y' = \sqrt{Y + 0.5}" className="text-emerald-700 dark:text-emerald-300 font-bold" />
+                    </div>
+                    <p className="text-slate-500 dark:text-slate-400">برای داده‌های شمارشی با توزیع پواسون (تعداد علف‌های هرز، آفت در بوته، تعداد کرت‌های سبز شده).</p>
                   </div>
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <strong className="text-blue-600 dark:text-blue-400">تبدیل لگاریتمی (log):</strong>
-                    <p className="text-slate-500 mt-1">وقتی انحراف معیار متناسب با میانگین است و داده‌ها چولگی مثبت دارند.</p>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-blue-600 dark:text-blue-400">تبدیل لگاریتمی (Logarithmic):</strong>
+                      <MathFormula tex="Y' = \log_{10}(Y + 1)" className="text-blue-700 dark:text-blue-300 font-bold" />
+                    </div>
+                    <p className="text-slate-500 dark:text-slate-400">وقتی انحراف معیار متناسب با میانگین است و داده‌ها چولگی مثبت دارند.</p>
                   </div>
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <strong className="text-purple-600 dark:text-purple-400">تبدیل زاویه‌ای (Arcsin √p):</strong>
-                    <p className="text-slate-500 mt-1">برای درصدها و نسبت‌ها با توزیع دوجمله‌ای (درصد جوانه‌زنی، درصد سن‌زدگی).</p>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-purple-600 dark:text-purple-400">تبدیل زاویه‌ای (Arcsine / Angular):</strong>
+                      <MathFormula tex="Y' = \arcsin\sqrt{p}" className="text-purple-700 dark:text-purple-300 font-bold" />
+                    </div>
+                    <p className="text-slate-500 dark:text-slate-400">برای درصدها و نسبت‌ها با توزیع دوجمله‌ای (درصد جوانه‌زنی، درصد سن‌زدگی).</p>
                   </div>
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <strong className="text-amber-600 dark:text-amber-400">تبدیل معکوس (1/Y):</strong>
-                    <p className="text-slate-500 mt-1">وقتی واریانس متناسب با توان چهارم میانگین است یا برای زمان وقوع پدیده (روز تا گلدهی).</p>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-amber-600 dark:text-amber-400">تبدیل معکوس (Reciprocal):</strong>
+                      <MathFormula tex="Y' = \frac{1}{Y}" className="text-amber-700 dark:text-amber-300 font-bold" />
+                    </div>
+                    <p className="text-slate-500 dark:text-slate-400">وقتی واریانس متناسب با توان چهارم میانگین است یا برای زمان وقوع پدیده (روز تا گلدهی).</p>
                   </div>
                 </div>
                 <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 mt-2">
-                  <strong>⚖️ آزمون همگنی واریانس بارتلت (Bartlett&apos;s χ² Test):</strong> پیش از تفسیر قطعی ANOVA، یکنواختی واریانس تیمارها با آماره کای‌دو (χ²) در تب «آمار توصیفی» به‌صورت خودکار بررسی می‌شود تا در صورت ناهمگنی، تبدیل مناسب انتخاب گردد.
+                  <strong>⚖️ آزمون همگنی واریانس بارتلت (Bartlett&apos;s <MathFormula tex="\chi^2" /> Test):</strong> پیش از تفسیر قطعی ANOVA، یکنواختی واریانس تیمارها با آماره کای‌دو (<MathFormula tex="\chi^2" />) در تب «آمار توصیفی» به‌صورت خودکار بررسی می‌شود تا در صورت ناهمگنی، تبدیل مناسب انتخاب گردد.
                 </div>
               </div>
             </div>

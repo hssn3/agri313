@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import type { DataRow, ExperimentalConfig, AnalysisResult, OrthogonalContrast } from '../types/index.js';
 import { StatsEngine } from '../engine/statsEngine';
 import { BookRefLink } from '../contexts/BookRefContext';
+import { MathFormula, FormulaSymbolChips, MATH_SYMBOLS } from './MathFormula';
 
 interface Props {
   data: DataRow[];
@@ -154,8 +155,11 @@ export const ContrastsPanel: React.FC<Props> = ({ data, config, result }) => {
           <h3 className="text-xl font-black text-slate-800 dark:text-white flex items-center gap-2">
             ⚖️ مقایسه‌های گروهی و ارتوگونال (Orthogonal Contrasts)
           </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            تفکیک درجات آزادی تیمار به مقایسه‌های تک‌درجه‌آزادی با بررسی شرط Σcᵢ = 0 و تعامد جفتی (Σcᵢdᵢ = 0)
+          <p className="text-xs text-slate-500 mt-1 flex items-center flex-wrap gap-1">
+            <span>تفکیک درجات آزادی تیمار به مقایسه‌های تک‌درجه‌آزادی با بررسی شرط</span>
+            <MathFormula tex="\sum c_i = 0" className="font-bold text-slate-700 dark:text-slate-200" />
+            <span>و تعامد جفتی</span>
+            <MathFormula tex="\sum c_i d_i = 0" className="font-bold text-slate-700 dark:text-slate-200" />
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -168,6 +172,27 @@ export const ContrastsPanel: React.FC<Props> = ({ data, config, result }) => {
             + افزودن مقایسه جدید
           </button>
         </div>
+      </div>
+
+      {/* کارت فرمول ریاضی کنتراست ارتوگونال + راهنمای دوزبانه */}
+      <div className="bg-indigo-50/50 dark:bg-indigo-950/20 rounded-2xl border border-indigo-200/70 dark:border-indigo-900/50 p-3.5 sm:p-4 space-y-2">
+        <div className="text-xs font-bold text-indigo-800 dark:text-indigo-300">
+          📐 فرمول مجموع مربعات مقایسه گروهی (Orthogonal Contrast Sum of Squares):
+        </div>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/50 py-2 px-3 text-indigo-900 dark:text-indigo-200">
+          <MathFormula tex="SS_C = \frac{(\sum c_i T_i)^2}{r \sum c_i^2},\; F_C = \frac{SS_C}{MS_E}" block className="text-sm sm:text-base" />
+        </div>
+        <FormulaSymbolChips
+          symbols={[
+            MATH_SYMBOLS.SS_contrast,
+            MATH_SYMBOLS.c_i,
+            MATH_SYMBOLS.d_i,
+            MATH_SYMBOLS.T_i,
+            MATH_SYMBOLS.r,
+            MATH_SYMBOLS.MS_E,
+            MATH_SYMBOLS.F,
+          ]}
+        />
       </div>
 
       {traits.length > 1 && (

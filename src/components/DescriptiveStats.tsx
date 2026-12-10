@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { TraitStats, BartlettResult } from '../types';
 import { BookRefLink } from '../contexts/BookRefContext';
+import { MathFormula, BilingualGlossaryBox } from './MathFormula';
 
 interface Props {
   stats: Record<string, TraitStats>;
@@ -28,14 +29,17 @@ export const DescriptiveStats: React.FC<Props> = ({ stats, bartlett, onTransform
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="font-black text-slate-800 dark:text-white text-base">صفت: {s.traitName}</span>
-                <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${s.cv < 20 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300'}`}>
-                  CV = {s.cv.toFixed(2)}%
+                <span
+                  title="ضریب تغییرات — Coefficient of Variation"
+                  className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${s.cv < 20 ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300'}`}
+                >
+                  ضریب تغییرات (CV) = <span className="font-mono">{s.cv.toFixed(2)}%</span>
                 </span>
               </div>
               <div className="flex items-center gap-3 flex-wrap">
                 {s.isNormal
-                  ? <span className="flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400">✅ نرمال (SW p={s.swPValue.toFixed(3)})</span>
-                  : <span className="flex items-center gap-1 text-xs font-bold text-orange-600 dark:text-orange-400">⚠️ غیرنرمال (SW p={s.swPValue.toFixed(3)})</span>
+                  ? <span title="آزمون نرمالیته شاپیرو-ویلک (Shapiro-Wilk)" className="flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400">✅ نرمال (شاپیرو-ویلک p={s.swPValue.toFixed(3)})</span>
+                  : <span title="آزمون نرمالیته شاپیرو-ویلک (Shapiro-Wilk)" className="flex items-center gap-1 text-xs font-bold text-orange-600 dark:text-orange-400">⚠️ غیرنرمال (شاپیرو-ویلک p={s.swPValue.toFixed(3)})</span>
                 }
                 {bt && (
                   bt.isHomogeneous
@@ -47,19 +51,19 @@ export const DescriptiveStats: React.FC<Props> = ({ stats, bartlett, onTransform
 
             <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
               {[
-                { label: 'n', val: s.n, mono: false },
-                { label: 'میانگین', val: s.mean.toFixed(4), mono: true },
-                { label: 'خطای معیار (SE)', val: se.toFixed(4), mono: true },
-                { label: 'انحراف معیار', val: s.stdDev.toFixed(4), mono: true },
-                { label: 'واریانس', val: s.variance.toFixed(4), mono: true },
-                { label: 'حداقل', val: s.min.toFixed(4), mono: true },
-                { label: 'حداکثر', val: s.max.toFixed(4), mono: true },
-                { label: 'چولگی', val: s.skewness.toFixed(3), mono: true },
-                { label: 'کشیدگی', val: s.kurtosis.toFixed(3), mono: true },
-                { label: 'W (Shapiro)', val: s.swW.toFixed(4), mono: true },
-              ].map(({ label, val, mono }) => (
-                <div key={label} className="bg-slate-50 dark:bg-slate-800 rounded-xl p-2 text-center">
-                  <p className="text-[10px] text-slate-400 mb-1">{label}</p>
+                { label: 'تعداد (n)', val: s.n, mono: false, title: 'Sample Size — تعداد کل مشاهدات' },
+                { label: 'میانگین (Mean)', val: s.mean.toFixed(4), mono: true, title: 'Arithmetic Mean — میانگین حسابی' },
+                { label: 'خطای معیار (SE)', val: se.toFixed(4), mono: true, title: 'Standard Error — خطای معیار میانگین' },
+                { label: 'انحراف معیار (SD)', val: s.stdDev.toFixed(4), mono: true, title: 'Standard Deviation — انحراف معیار' },
+                { label: 'واریانس (S²)', val: s.variance.toFixed(4), mono: true, title: 'Sample Variance — واریانس نمونه' },
+                { label: 'حداقل (Min)', val: s.min.toFixed(4), mono: true, title: 'Minimum — کمترین مقدار' },
+                { label: 'حداکثر (Max)', val: s.max.toFixed(4), mono: true, title: 'Maximum — بیشترین مقدار' },
+                { label: 'چولگی (Skew)', val: s.skewness.toFixed(3), mono: true, title: 'Skewness — میزان عدم تقارن توزیع' },
+                { label: 'کشیدگی (Kurt)', val: s.kurtosis.toFixed(3), mono: true, title: 'Kurtosis — میزان تیزی یا پهن‌شدگی توزیع' },
+                { label: 'آماره W (Shapiro)', val: s.swW.toFixed(4), mono: true, title: 'Shapiro-Wilk Statistic — آماره آزمون نرمالیته' },
+              ].map(({ label, val, mono, title }) => (
+                <div key={label} title={title} className="bg-slate-50 dark:bg-slate-800 rounded-xl p-2 text-center">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">{label}</p>
                   <p className={`font-black text-slate-800 dark:text-white text-xs sm:text-sm ${mono ? 'font-mono' : ''}`}>{val}</p>
                 </div>
               ))}
@@ -88,24 +92,24 @@ export const DescriptiveStats: React.FC<Props> = ({ stats, bartlett, onTransform
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    χ² محاسبه: <strong>{bt.chiSquare.toFixed(4)}</strong>
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" title="آماره کای‌دو محاسبه‌شده — Calculated Chi-Square">
+                    <MathFormula tex="\chi^2" /> محاسبه: <strong className="font-mono">{bt.chiSquare.toFixed(4)}</strong>
+                  </span>
+                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" title="درجه آزادی — Degrees of Freedom">
+                    درجه آزادی (df): <strong className="font-mono">{bt.df}</strong>
                   </span>
                   <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    df: <strong>{bt.df}</strong>
+                    <MathFormula tex="\chi^2_{0.05}" /> (جدول ۵٪): <strong className="font-mono">{bt.chiTab05.toFixed(3)}</strong>
                   </span>
                   <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    χ² جدول ۵٪: <strong>{bt.chiTab05.toFixed(3)}</strong>
+                    <MathFormula tex="\chi^2_{0.01}" /> (جدول ۱٪): <strong className="font-mono">{bt.chiTab01.toFixed(3)}</strong>
+                  </span>
+                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" title="واریانس ادغام‌شده — Pooled Variance">
+                    واریانس ادغام‌شده (<MathFormula tex="S_p^2" />): <strong className="font-mono">{bt.pooledVariance.toFixed(4)}</strong>
                   </span>
                   <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    χ² جدول ۱٪: <strong>{bt.chiTab01.toFixed(3)}</strong>
-                  </span>
-                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    S²p (ادغام‌شده): <strong>{bt.pooledVariance.toFixed(4)}</strong>
-                  </span>
-                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                    p-value: <strong>{bt.pValue < 0.0001 ? '<0.0001' : bt.pValue.toFixed(4)}</strong> ({bt.significance})
+                    احتمال (p-value): <strong className="font-mono">{bt.pValue < 0.0001 ? '<0.0001' : bt.pValue.toFixed(4)}</strong> ({bt.significance})
                   </span>
                 </div>
 
@@ -146,17 +150,18 @@ export const DescriptiveStats: React.FC<Props> = ({ stats, bartlett, onTransform
                   {needsTransform ? '⚠️ توصیه تبدیل داده برای رفع عدم نرمالی / ناهمگنی واریانس:' : 'تبدیل داده‌ها (اختیاری):'}
                 </span>
                 {([
-                  { type: 'sqrt' as const, label: 'جذری √(Y+0.5)' },
-                  { type: 'log' as const, label: 'لگاریتمی Log₁₀(Y+1)' },
-                  { type: 'arcsin' as const, label: 'زاویه‌ای Arcsin√p' },
-                  { type: 'reciprocal' as const, label: 'معکوس 1/Y' },
+                  { type: 'sqrt' as const, label: 'جذری', tex: '\\sqrt{Y + 0.5}' },
+                  { type: 'log' as const, label: 'لگاریتمی', tex: '\\log_{10}(Y + 1)' },
+                  { type: 'arcsin' as const, label: 'زاویه‌ای', tex: '\\arcsin\\sqrt{p}' },
+                  { type: 'reciprocal' as const, label: 'معکوس', tex: '\\frac{1}{Y}' },
                 ]).map(btn => (
                   <button
                     key={btn.type}
                     onClick={() => onTransform(s.traitName, btn.type)}
-                    className="px-3 py-1.5 text-xs font-bold bg-slate-100 dark:bg-slate-700 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-700 dark:hover:text-blue-300 rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-slate-100 dark:bg-slate-700 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-700 dark:hover:text-blue-300 rounded-lg transition-colors"
                   >
-                    {btn.label}
+                    <span>{btn.label}</span>
+                    <MathFormula tex={btn.tex} />
                   </button>
                 ))}
               </div>
@@ -165,6 +170,10 @@ export const DescriptiveStats: React.FC<Props> = ({ stats, bartlett, onTransform
           </div>
         );
       })}
+      <BilingualGlossaryBox
+        title="📖 راهنمای نمادهای آمار توصیفی، نرمالیته و آزمون بارتلت (فارسی و انگلیسی)"
+        symbolKeys={['n_obs', 'y_bar', 'SE', 'SD', 'CV', 'SW', 'chi2', 'S_p2', 'S_i2', 'df', 'p_val']}
+      />
     </div>
   );
 };

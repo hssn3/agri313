@@ -1,15 +1,24 @@
 import React from 'react';
 import type { PostHocResult } from '../types/index.js';
 import { useBookRef, BookRefLink } from '../contexts/BookRefContext';
+import { MathFormula, FormulaSymbolChips, MATH_SYMBOLS } from './MathFormula';
 
 interface Props { results: Record<string, PostHocResult> }
 
 const METHOD_NAME: Record<string, string> = {
-  DUNCAN: 'آزمون دانکن (Duncan)',
-  TUKEY: 'آزمون Tukey HSD',
+  DUNCAN: 'آزمون دانکن (Duncan Multiple Range)',
+  TUKEY: 'آزمون توکی (Tukey HSD)',
   LSD: 'آزمون حداقل اختلاف معنی‌دار (LSD)',
-  DUNNETT: 'آزمون دانت (Dunnett) — مقایسه با شاهد',
+  DUNNETT: 'آزمون دانت (Dunnett — مقایسه با شاهد)',
   SNK: 'آزمون استیودنت-نیومن-کولز (SNK)',
+};
+
+const METHOD_FORMULA: Record<string, { tex: string; label: string }> = {
+  DUNCAN: { tex: 'LSR_p = q_{\\alpha_p,\\,p,\\,df_E} \\cdot \\sqrt{\\frac{MS_E}{r}}', label: 'فرمول دامنه بحرانی دانکن (Least Significant Range — LSR)' },
+  TUKEY: { tex: 'HSD = q_{\\alpha,\\,t,\\,df_E} \\cdot \\sqrt{\\frac{MS_E}{r}}', label: 'فرمول تفاوت بحرانی توکی (Honestly Significant Difference — HSD)' },
+  LSD: { tex: 'LSD = t_{\\alpha/2,\\,df_E} \\cdot \\sqrt{\\frac{2 \\cdot MS_E}{r}}', label: 'فرمول حداقل اختلاف معنی‌دار (Least Significant Difference — LSD)' },
+  SNK: { tex: 'W_p = q_{\\alpha,\\,p,\\,df_E} \\cdot \\sqrt{\\frac{MS_E}{r}}', label: 'فرمول دامنه بحرانی (Student-Newman-Keuls — SNK)' },
+  DUNNETT: { tex: 'D = d_{\\alpha,\\,t-1,\\,df_E} \\cdot \\sqrt{\\frac{2 \\cdot MS_E}{r}}', label: 'فرمول مقدار بحرانی دانت (Dunnett Critical Value)' },
 };
 
 const METHOD_BOOK_PAGE: Record<string, { label: string; page: number }> = {
@@ -157,13 +166,41 @@ export const MeanComparisonTable: React.FC<Props> = ({ results }) => {
                   </div>
                 )}
 
+                {/* فرمول ریاضی استاندارد آزمون مقایسه میانگین + راهنمای دوزبانه نمادها */}
+                {METHOD_FORMULA[ph.method] && (
+                  <div className="p-3.5 bg-indigo-50/50 dark:bg-indigo-950/20 rounded-xl border border-indigo-200/70 dark:border-indigo-900/50 space-y-2">
+                    <div className="text-xs font-bold text-indigo-800 dark:text-indigo-300">
+                      📐 {METHOD_FORMULA[ph.method].label}:
+                    </div>
+                    <div className="bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/50 py-2 px-3 text-indigo-900 dark:text-indigo-200">
+                      <MathFormula tex={METHOD_FORMULA[ph.method].tex} block className="text-sm sm:text-base" />
+                    </div>
+                    <FormulaSymbolChips
+                      symbols={[
+                        ...(ph.method === 'DUNCAN' ? [MATH_SYMBOLS.LSR] : []),
+                        ...(ph.method === 'TUKEY' ? [MATH_SYMBOLS.HSD] : []),
+                        ...(ph.method === 'LSD' ? [MATH_SYMBOLS.LSD] : []),
+                        ...(ph.method === 'SNK' ? [MATH_SYMBOLS.SNK] : []),
+                        ...(ph.method === 'DUNNETT' ? [MATH_SYMBOLS.Dunnett_D] : []),
+                        MATH_SYMBOLS.MS_E,
+                        MATH_SYMBOLS.df_E,
+                        MATH_SYMBOLS.r,
+                      ]}
+                    />
+                  </div>
+                )}
+
                 {ph.criticalValue != null && (
-                  <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between">
+                  <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between flex-wrap gap-2">
                     <span>
                       مقدار بحرانی {isDunnett ? 'آزمون دانت (d)' : ph.method === 'TUKEY' ? 'آزمون توکی (HSD)' : 'آزمون LSD'}:{' '}
                       <strong className="font-mono text-indigo-600 dark:text-indigo-400">{ph.criticalValue.toFixed(4)}</strong>
                     </span>
-                    <span>MSE = {ph.mse?.toFixed(4)} | df خطا = {ph.dfE}</span>
+                    <span className="inline-flex items-center gap-2 flex-wrap">
+                      <span><MathFormula tex="MS_E" /> = <strong className="font-mono">{ph.mse?.toFixed(4)}</strong></span>
+                      <span>|</span>
+                      <span>درجه آزادی خطا (<MathFormula tex="df_E" />) = <strong className="font-mono">{ph.dfE}</strong></span>
+                    </span>
                   </div>
                 )}
 

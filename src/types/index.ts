@@ -83,6 +83,13 @@ export interface AnovaSource {
   ems?: string;
 }
 
+export interface FormulaVariable {
+  symbol: string;   // نماد ریاضی (قابل رندر با MathFormula مثل CF, G, r, MS_E)
+  fa: string;       // نام و معنی فارسی
+  en: string;       // معادل انگلیسی کامل
+  note?: string;    // توضیح کوتاه کمکی (در صورت نیاز)
+}
+
 export interface MissingPlotEstimation {
   rowId?: string;
   treatment: string;
@@ -91,6 +98,8 @@ export interface MissingPlotEstimation {
   col?: number;
   estimatedValue: number;
   formula: string;
+  formulaTex?: string;
+  variables?: FormulaVariable[];
   note: string;
   bookNote?: string;
   bookPage?: number;
@@ -102,6 +111,7 @@ export interface NumericalFormulaStep {
   formulaTex: string;
   calculationStr: string;
   resultValue: number | string;
+  variables?: FormulaVariable[];
   note?: string;
   bookNote?: string;
   bookPage?: number;
@@ -111,6 +121,8 @@ export interface NumericalFormulaStep {
 export interface SplitPlotSE {
   label: string;
   formula: string;
+  formulaTex?: string;
+  variables?: FormulaVariable[];
   seDiff: number;
   lsd05: number;
   dfLabel: string;
