@@ -10,7 +10,7 @@ interface Props {
   config: ExperimentalConfig;
   onBack: () => void;
   onConfigChange?: (config: ExperimentalConfig) => void;
-  onStartAnalysis: (data: DataRow[]) => void;
+  onStartAnalysis: (data: DataRow[]) => void | Promise<void>;
 }
 
 function parseCsvClient(text: string): string[][] {
@@ -136,7 +136,12 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
   const { showBookRef } = useBookRef();
   const [rows, setRows] = useState<DataRow[]>(() => generateRows(designType, config));
   const [importing, setImporting] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [importError, setImportError] = useState('');
+  const [validationWarning, setValidationWarning] = useState<{
+    type: 'empty' | 'partial';
+    message: string;
+  } | null>(null);
   const [loadedSample, setLoadedSample] = useState<SampleDataset | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -164,10 +169,12 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
     onConfigChange?.({ ...sample.config, traits: config.traits });
     setRows(mappedRows);
     setLoadedSample(sample);
+    setValidationWarning(null);
   };
 
   const updateCell = useCallback((id: string, trait: string, val: string) => {
     setRows(prev => prev.map(r => r.id === id ? { ...r, values: { ...r.values, [trait]: val } } : r));
+    setValidationWarning(null);
   }, []);
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -202,7 +209,33 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
     }
   };
 
-  const validate = () => {
+  const proceedAnalysis = async () => {
+    if (starting) return;
+    setValidationWarning(null);
+    setStarting(true);
+    try {
+      await onStartAnalysis(rows);
+    } catch (err: any) {
+      setImportError('خطا در شروع تحلیل: ' + (err?.message || 'لطفاً دوباره تلاش کنید.'));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const handleAnalysis = () => {
+    if (starting) return;
+    const totalValid = config.traits.reduce(
+      (acc, t) => acc + rows.filter(r => !isNaN(parseNum(r.values[t]))).length,
+      0
+    );
+    if (totalValid < 3) {
+      setValidationWarning({
+        type: 'empty',
+        message: 'هنوز داده‌های عددی کافی در جدول وارد نشده است. مقادیر را در سلول‌ها وارد کنید یا با یک لمس از «تولید داده نمونه» استفاده نمایید.',
+      });
+      return;
+    }
+
     const isSub = (config.samplesPerUnit ?? 1) > 1 || rows.some(r => r.sample != null && r.sample > 1);
     const supportsSingleMissing =
       !isSub && (
@@ -214,12 +247,14 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
       const missingCount = rows.filter(r => isNaN(parseNum(r.values[t]))).length;
       return missingCount > (supportsSingleMissing ? 1 : 0);
     });
-    if (excessMissing) return confirm('برخی سلول‌ها خالی یا غیرعددی هستند. آیا می‌خواهید ادامه دهید؟');
-    return true;
-  };
-
-  const handleAnalysis = () => {
-    if (validate()) onStartAnalysis(rows);
+    if (excessMissing) {
+      setValidationWarning({
+        type: 'partial',
+        message: 'برخی سلول‌ها خالی یا غیرعددی هستند. می‌توانید آن‌ها را تکمیل کنید یا تحلیل را با همین داده‌ها ادامه دهید.',
+      });
+      return;
+    }
+    void proceedAnalysis();
   };
 
   const showLSD = designType === DesignType.LSD;
@@ -259,12 +294,50 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
               </button>
             ))
           )}
-          <button onClick={handleAnalysis}
-            className="px-6 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl font-black shadow-lg hover:scale-[1.02] transition-transform">
-            شروع تحلیل ▶
+          <button
+            type="button"
+            onClick={handleAnalysis}
+            disabled={starting}
+            className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl font-black shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+            {starting ? <><span className="animate-spin">⏳</span> در حال شروع تحلیل...</> : <>شروع تحلیل ▶</>}
           </button>
         </div>
       </div>
+
+      {validationWarning && (
+        <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-2xl text-sm text-amber-900 dark:text-amber-200 space-y-2.5 animate-fade-in">
+          <div className="flex items-start gap-2">
+            <span className="text-lg leading-none">⚠️</span>
+            <p className="font-bold leading-relaxed text-xs sm:text-sm">{validationWarning.message}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {validationWarning.type === 'empty' ? (
+              <button
+                type="button"
+                onClick={() => loadSampleDataset(getSampleData(designType))}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition-colors"
+              >
+                🎲 پر کردن خودکار با داده نمونه
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void proceedAnalysis()}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition-colors"
+              >
+                ادامه و اجرای تحلیل ▶
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setValidationWarning(null)}
+              className="px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 text-xs font-bold hover:bg-amber-100/60 dark:hover:bg-amber-900/40 transition-colors"
+            >
+              برگشت به جدول
+            </button>
+          </div>
+        </div>
+      )}
 
       {importError && (
         <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl text-sm text-red-700 dark:text-red-300">
@@ -336,9 +409,19 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-400 text-center">
-        برای ناوبری بین سلول‌ها از کلید Tab استفاده کنید — در طرح‌های RCBD، مربع لاتین و کرت‌های خردشده، خالی گذاشتن ۱ سلول به‌صورت خودکار با فرمول یتس برآورد می‌شود.
-      </p>
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+        <p className="text-xs text-slate-400 text-center sm:text-right">
+          برای ناوبری بین سلول‌ها از کلید Tab استفاده کنید — در طرح‌های RCBD، مربع لاتین و کرت‌های خردشده، خالی گذاشتن ۱ سلول به‌صورت خودکار با فرمول یتس برآورد می‌شود.
+        </p>
+        <button
+          type="button"
+          onClick={handleAnalysis}
+          disabled={starting}
+          className="w-full sm:w-auto shrink-0 px-6 py-3 bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl font-black shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60 flex items-center justify-center gap-2"
+        >
+          {starting ? <><span className="animate-spin">⏳</span> در حال شروع تحلیل...</> : <>شروع تحلیل ▶</>}
+        </button>
+      </div>
     </div>
   );
 };

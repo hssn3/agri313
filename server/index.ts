@@ -6,6 +6,7 @@ import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
@@ -51,6 +52,60 @@ app.use((_req, res, next) => {
   next();
 });
 
+// ── فشرده‌سازی سبک Gzip برای فایل‌های حجیم JS/CSS/HTML/JSON (بهبود سرعت موبایل) ──
+const gzipCache = new Map<string, { mtimeMs: number; buf: Buffer; contentType: string }>();
+const GZIP_MIME: Record<string, string> = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+function sendGzippedStatic(baseDir: string, maxAgeSec: number): express.RequestHandler {
+  return (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const ae = String(req.headers['accept-encoding'] || '');
+    if (!ae.includes('gzip')) return next();
+    let reqPath = req.path;
+    if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
+    const ext = path.extname(reqPath).toLowerCase();
+    const contentType = GZIP_MIME[ext];
+    if (!contentType) return next();
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(reqPath);
+    } catch {
+      return next();
+    }
+    const fullPath = path.resolve(baseDir, '.' + decodedPath);
+    if (!fullPath.startsWith(path.resolve(baseDir) + path.sep)) return next();
+    try {
+      const st = fs.statSync(fullPath);
+      if (!st.isFile() || st.size < 1024) return next();
+      const cached = gzipCache.get(fullPath);
+      let gzBuf: Buffer;
+      if (cached && cached.mtimeMs === st.mtimeMs) {
+        gzBuf = cached.buf;
+      } else {
+        gzBuf = zlib.gzipSync(fs.readFileSync(fullPath), { level: 6 });
+        if (gzipCache.size > 80) gzipCache.clear();
+        gzipCache.set(fullPath, { mtimeMs: st.mtimeMs, buf: gzBuf, contentType });
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Cache-Control', `public, max-age=${maxAgeSec}`);
+      res.setHeader('Content-Length', String(gzBuf.length));
+      if (req.method === 'HEAD') return res.status(200).end();
+      return res.status(200).send(gzBuf);
+    } catch {
+      return next();
+    }
+  };
+}
+
 // ── API Routes ───────────────────────────────────────────────
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
@@ -77,16 +132,31 @@ app.use('/api', (_req, res) => {
 // ── کتاب منبع دیجیتال (اختیاری؛ فقط در صورت وجود پوشه روی دیسک فعال می‌شود) ──
 const bookPath = path.join(__dirname, '..', 'کتاب منبع');
 if (fs.existsSync(bookPath)) {
+  const bookGz = sendGzippedStatic(bookPath, 86400);
   const bookStatic = express.static(bookPath, { maxAge: '1d' });
-  app.use('/book', bookStatic);
-  app.use(encodeURI('/کتاب منبع'), bookStatic);
-  app.use('/کتاب منبع', bookStatic);
+  app.use('/book', bookGz, bookStatic);
+  app.use(encodeURI('/کتاب منبع'), bookGz, bookStatic);
+  app.use('/کتاب منبع', bookGz, bookStatic);
 }
 
 // ── Static Files (SPA) ───────────────────────────────────────
 const distPath = path.join(__dirname, '..', 'dist');
-app.use(express.static(distPath, { maxAge: '1h' }));
+app.use(sendGzippedStatic(distPath, 3600));
+app.use(express.static(distPath, {
+  maxAge: '1h',
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else if (filePath.includes(`${path.sep}assets${path.sep}`) || filePath.includes(`${path.sep}fonts${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
+app.use('/assets', (_req, res) => {
+  res.status(404).end();
+});
 app.get('*', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(distPath, 'index.html'));
 });
 

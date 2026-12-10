@@ -1,11 +1,14 @@
 /* ==========================================================================
-   کتاب «طرح‌های آزمایشی در علوم کشاورزی» — reader logic
+   کتاب «طرح‌های آزمایشی در علوم کشاورزی» — reader logic (Mobile & Perf Optimized v2.1)
    ========================================================================== */
 (function () {
   'use strict';
 
   var BOOK = window.BOOK;
-  if (!BOOK) { document.body.innerHTML = '<p style="padding:2rem">دادهٔ کتاب بارگذاری نشد.</p>'; return; }
+  if (!BOOK) {
+    document.body.innerHTML = '<p style="padding:2rem;text-align:center">دادهٔ کتاب بارگذاری نشد. لطفاً صفحه را تازه‌سازی کنید.</p>';
+    return;
+  }
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -19,11 +22,10 @@
     });
   }
 
-  var ORD = { 'اول': 1, 'دوم': 2, 'سوم': 3, 'چهارم': 4, 'پنجم': 5, 'ششم': 6, 'هفتم': 7, 'هشتم': 8, 'نهم': 9, 'دهم': 10, 'یازدهم': 11, 'دوازدهم': 12 };
-  var MATHY = /[=∑√×÷±≤≥≠−]|<sup>|<sub>|[0-9]\s*\/\s*[0-9]/;
+  var isMobileViewport = function () { return window.innerWidth <= 860; };
 
   /* ---------- view mode management state ---------- */
-  var currentGlobalView = 'split';
+  var currentGlobalView = isMobileViewport() ? 'text' : 'split';
   try {
     var savedView = localStorage.getItem('book.viewMode');
     if (savedView && (savedView === 'split' || savedView === 'text' || savedView === 'scan')) {
@@ -55,7 +57,19 @@
     return { text: out.join(''), map: map };
   }
   function norm(str) { return normalizeWithMap(str).text; }
-  function stripTags(s) { return String(s).replace(/<[^>]*>/g, ' ').replace(/‎|‏|‌/g, ''); }
+  function stripTags(s) {
+    return String(s || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\u200e|\u200f|\u200c/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
   function imgName(i) { return 'assets/img/pages/p' + ('00' + i).slice(-3) + '.jpg'; }
 
@@ -69,32 +83,11 @@
     }
   })();
 
-  /* ---------- build DOM ---------- */
-  var bookEl = $('#book');
-  var frag = document.createDocumentFragment();
-  var sectionEls = {};      // id -> element
-  var partSubs = {};        // part id -> subtitle text
-  var searchIndex = [];
-  var currentSection = null;
-
-  // hero
-  var hero = document.createElement('div');
-  hero.className = 'hero';
-  hero.innerHTML =
-    '<div class="hero-cover"><img src="' + imgName(1) + '" alt="جلد کتاب" width="1200" height="1617"></div>' +
-    '<div class="kicker">دانشگاه تهران · مؤسسة انتشارات</div>' +
-    '<h1>' + esc(BOOK.meta.title) + '</h1>' +
-    '<p class="author">' + esc(BOOK.meta.author) + '</p>' +
-    '<p class="pub">' + esc(BOOK.meta.publisher) + ' — ویراست سوم · چاپ پنجم</p>' +
-    '<div class="chips">' +
-    '<span class="chip"><b>' + fa(pages.length) + '</b> برگ کتاب</span>' +
-    '<span class="chip"><b>' + fa(BOOK.sections.filter(function (s) {
-      return s.l === 1 && s.t.indexOf('ضمائم') === -1;
-    }).length) + '</b> بخش + ضمائم</span>' +
-    '<span class="chip"><b>' + fa(BOOK.sections.length) + '</b> سرفصل</span>' +
-    '<span class="chip">نمایش دوسطونه با اسکرین‌شات اصلی</span>' +
-    '</div>';
-  frag.appendChild(hero);
+  function pageLabel(n) {
+    if (n > 0) return 'صفحهٔ ' + fa(n);
+    if (n === 0) return 'صفحهٔ آغازین بخش';
+    return 'برگ ' + fa(n + 13) + ' (پیش از متن)';
+  }
 
   // find part subtitles
   var subAfter = {};
@@ -109,12 +102,6 @@
       }
     }
   });
-
-  function pageLabel(n) {
-    if (n > 0) return 'صفحهٔ ' + fa(n);
-    if (n === 0) return 'صفحهٔ آغازین بخش';
-    return 'برگ ' + fa(n + 13) + ' (پیش از متن)';
-  }
 
   /* running header, the way the book prints it at the head of every page */
   var secMeta = {};
@@ -133,7 +120,36 @@
     });
   })();
 
-  var scanCount = 0, wordCount = 0, figCount = 0;
+  /* ---------- lightweight metadata, search index & lazy DOM shell ---------- */
+  var bookEl = $('#book');
+  var frag = document.createDocumentFragment();
+  var pageSections = {};    // pg.i -> section element
+  var hydratedPages = {};   // pg.i -> boolean
+  var sectionPageMap = {};  // sectionId -> pg.i
+  var searchIndex = [];
+  var currentSection = null;
+  var wordCount = 0, figCount = 0;
+
+  // hero
+  var hero = document.createElement('div');
+  hero.className = 'hero';
+  hero.innerHTML =
+    '<div class="hero-cover"><img src="' + imgName(1) + '" alt="جلد کتاب" width="1200" height="1617" decoding="async"></div>' +
+    '<div class="kicker">دانشگاه تهران · مؤسسة انتشارات</div>' +
+    '<h1>' + esc(BOOK.meta.title) + '</h1>' +
+    '<p class="author">' + esc(BOOK.meta.author) + '</p>' +
+    '<p class="pub">' + esc(BOOK.meta.publisher) + ' — ویراست سوم · چاپ پنجم</p>' +
+    '<div class="chips">' +
+    '<span class="chip"><b>' + fa(pages.length) + '</b> برگ کتاب</span>' +
+    '<span class="chip"><b>' + fa(BOOK.sections.filter(function (s) {
+      return s.l === 1 && s.t.indexOf('ضمائم') === -1;
+    }).length) + '</b> بخش + ضمائم</span>' +
+    '<span class="chip"><b>' + fa(BOOK.sections.length) + '</b> سرفصل</span>' +
+    '<span class="chip">نمایش هوشمند متن و اسکرین‌شات اصلی</span>' +
+    '</div>';
+  frag.appendChild(hero);
+
+  var curSecTitle = '';
 
   pages.forEach(function (pg) {
     var hasContent = pg.b && pg.b.length > 0;
@@ -145,6 +161,7 @@
     sec.id = 'pg' + pg.i;
     sec.setAttribute('data-kind', kind);
     sec.setAttribute('data-pg-i', pg.i);
+    sec.setAttribute('data-has-content', hasContent ? '1' : '0');
 
     // Page Header / Running Head
     var mark = document.createElement('div');
@@ -155,13 +172,90 @@
       '<span class="n">' + esc(label) + '</span>' +
       (hasContent ?
         '<div class="pg-actions">' +
-          '<button class="btn-pg-view' + (kind === 'split' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="split" title="نمایش متن و اسکرین‌شات کنار هم">کنار هم</button>' +
-          '<button class="btn-pg-view' + (kind === 'text' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="text" title="نمایش فقط متن">متن</button>' +
-          '<button class="btn-pg-view' + (kind === 'scan' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="scan" title="نمایش فقط اسکرین‌شات">اسکرین‌شات</button>' +
-          '<button class="btn-pg-zoom" data-pg="' + pg.i + '" title="بزرگ‌نمایی اسکرین‌شات صفحه">🔍</button>' +
+          '<button type="button" class="btn-pg-view' + (kind === 'split' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="split" title="نمایش متن و اسکرین‌شات کنار هم">کنار هم</button>' +
+          '<button type="button" class="btn-pg-view' + (kind === 'text' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="text" title="نمایش فقط متن">متن</button>' +
+          '<button type="button" class="btn-pg-view' + (kind === 'scan' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="scan" title="نمایش فقط اسکرین‌شات">اسکرین‌شات</button>' +
+          '<button type="button" class="btn-pg-zoom" data-pg="' + pg.i + '" title="بزرگ‌نمایی اسکرین‌شات صفحه">🔍</button>' +
         '</div>' : '');
     sec.appendChild(mark);
 
+    // Build lightweight anchors & pure-data search index (NO heavy DOM creation!)
+    pg.b.forEach(function (b) {
+      if (b.t === 'h' && b.l !== 15 && b.id) {
+        sectionPageMap[b.id] = pg.i;
+        var anchor = document.createElement('span');
+        anchor.className = 'sec-anchor';
+        anchor.id = b.id;
+        anchor.setAttribute('data-sec', b.id);
+        sec.appendChild(anchor);
+        if (secMeta[b.id]) curSecTitle = secMeta[b.id].t;
+      }
+      if (b.t === 'i') {
+        figCount++;
+      }
+
+      var rawTxt = '';
+      if (b.t === 'f' && Array.isArray(b.x)) {
+        rawTxt = b.x.map(stripTags).join(' ');
+      } else if (b.t === 'i') {
+        rawTxt = b.cap || '';
+      } else {
+        rawTxt = stripTags(b.x);
+      }
+      if (rawTxt) {
+        if (b.t !== 'h') wordCount += rawTxt.split(/\s+/).filter(Boolean).length;
+        searchIndex.push({
+          page: pg.i,
+          pn: pg.n,
+          img: pg.img || '',
+          label: label,
+          text: rawTxt,
+          ntext: norm(rawTxt),
+          sec: curSecTitle || running[pg.i] || 'پیش از متن'
+        });
+      }
+    });
+
+    var placeholder = document.createElement('div');
+    placeholder.className = 'page-placeholder';
+    placeholder.textContent = 'در حال آماده‌سازی ' + label + '…';
+    sec.appendChild(placeholder);
+
+    pageSections[pg.i] = sec;
+    frag.appendChild(sec);
+  });
+
+  bookEl.appendChild(frag);
+
+  /* ---------- Lazy Page Hydration + Per-Page KaTeX Rendering ---------- */
+  function renderKatexOn(el) {
+    if (!window.renderMathInElement || !el) return;
+    var txt = el.textContent || '';
+    if (txt.indexOf('$') === -1 && txt.indexOf('\\(') === -1 && txt.indexOf('\\[') === -1) return;
+    try {
+      window.renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false },
+          { left: '\\[', right: '\\]', display: true }
+        ],
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
+        throwOnError: false
+      });
+    } catch (err) {
+      // ignore katex render edge error
+    }
+  }
+
+  function hydratePage(pgIndex) {
+    if (hydratedPages[pgIndex]) return;
+    var pg = pages[pgIndex - 1];
+    var sec = pageSections[pgIndex];
+    if (!pg || !sec) return;
+    hydratedPages[pgIndex] = true;
+
+    var label = pageLabel(pg.n);
     var cols = document.createElement('div');
     cols.className = 'page-cols';
 
@@ -169,7 +263,6 @@
     var layer = document.createElement('div');
     layer.className = 'txtlayer';
 
-    // Group consecutive 'l' blocks for cohesive math presentation
     var groupedBlocks = [];
     var lGroup = null;
     pg.b.forEach(function (b) {
@@ -203,9 +296,11 @@
           el.className = 'sub page-heading';
           el.innerHTML = b.x;
         }
-        if (b.l !== 15) {
+        if (b.l !== 15 && b.id) {
+          // remove placeholder anchor so real heading owns the ID
+          var oldAnchor = sec.querySelector('.sec-anchor[data-sec="' + b.id + '"]');
+          if (oldAnchor) oldAnchor.remove();
           el.id = b.id;
-          sectionEls[b.id] = el;
           el.setAttribute('data-sec', b.id);
         }
       } else if (b.t === 'p' || b.t === 'x') {
@@ -223,7 +318,6 @@
         el = document.createElement('div');
         el.className = 'tbl-wrap';
         var tblHtml = b.x;
-        // If table doesn't have <th>, convert first row <td> to <th>
         if (tblHtml.indexOf('<th') === -1 && tblHtml.indexOf('<tr>') !== -1) {
           tblHtml = tblHtml.replace(/<tr>([\s\S]*?)<\/tr>/, function (m0, r0) {
             return '<thead><tr>' + r0.replace(/<td\b([^>]*)>/gi, '<th$1>').replace(/<\/td>/gi, '</th>') + '</tr></thead>';
@@ -231,8 +325,6 @@
         }
         el.innerHTML = tblHtml;
       } else if (b.t === 'i') {
-        // High-resolution cropped figure
-        figCount++;
         el = document.createElement('figure');
         el.className = 'figure';
         var figImg = document.createElement('img');
@@ -263,7 +355,7 @@
         el.className = 'math-block';
         el.setAttribute('dir', 'ltr');
         var rows = b.lines.map(function (lx) {
-          var clean = lx.replace(/‎\s*\)\s*‎/g, ')').replace(/‎\s*\(\s*‎/g, '(');
+          var clean = lx.replace(/\u200e\s*\)\s*\u200e/g, ')').replace(/\u200e\s*\(\s*\u200e/g, '(');
           return '<div class="eq-row">' + clean + '</div>';
         }).join('');
         el.innerHTML = rows;
@@ -277,20 +369,12 @@
       if (!el) return;
       if (b.t !== 'h') el.setAttribute('data-bi', bi);
       layer.appendChild(el);
-      var txt = el.textContent || '';
-      if (b.t !== 'h') wordCount += txt.split(/\s+/).filter(Boolean).length;
-      searchIndex.push({
-        el: el, page: pg.i, pageEl: sec, kind: kind,
-        pn: pg.n, img: pg.img || '', label: label,
-        text: txt, ntext: norm(txt), sec: null
-      });
     });
 
     cols.appendChild(layer);
 
     // 2) Facsimile / Book Screenshot Layer
     if (pg.img) {
-      scanCount++;
       var fig = document.createElement('figure');
       fig.className = 'facade';
       var im = document.createElement('img');
@@ -306,7 +390,7 @@
       fig.appendChild(im);
       var cap = document.createElement('figcaption');
       cap.innerHTML = '<span>' + esc(label) + ' — اسکرین‌شات اصلی کتاب</span>' +
-        '<button class="btn-zoom-mini" title="بزرگ‌نمایی اسکرین‌شات">🔍 بزرگ‌نمایی</button>';
+        '<button type="button" class="btn-zoom-mini" title="بزرگ‌نمایی اسکرین‌شات">🔍 بزرگ‌نمایی</button>';
       var zoomBtn = cap.querySelector('.btn-zoom-mini');
       if (zoomBtn) {
         zoomBtn.addEventListener('click', function (e) {
@@ -318,43 +402,50 @@
       cols.appendChild(fig);
     }
 
-    sec.appendChild(cols);
-    frag.appendChild(sec);
-  });
+    var ph = sec.querySelector('.page-placeholder');
+    if (ph) ph.replaceWith(cols);
+    else sec.appendChild(cols);
 
-  bookEl.appendChild(frag);
+    renderKatexOn(layer);
+  }
 
-  /* ---------- Render KaTeX math in entire book ---------- */
-  if (window.renderMathInElement) {
-    try {
-      renderMathInElement(bookEl, {
-        delimiters: [
-          { left: '$$', right: '$$', display: true },
-          { left: '$', right: '$', display: false },
-          { left: '\\(', right: '\\)', display: false },
-          { left: '\\[', right: '\\]', display: true }
-        ],
-        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
-        throwOnError: false
-      });
-    } catch (err) {
-      console.error('KaTeX auto-render error:', err);
+  function hydrateWindow(centerPg, radius) {
+    var r = typeof radius === 'number' ? radius : 2;
+    var start = Math.max(1, centerPg - r);
+    var end = Math.min(pages.length, centerPg + r);
+    for (var i = start; i <= end; i++) {
+      hydratePage(i);
     }
   }
 
-  /* ---------- assign section titles to search entries ---------- */
-  (function () {
-    var sMap = {};
-    BOOK.sections.forEach(function (s) { sMap[s.id] = s.t; });
-    var cur = '';
-    searchIndex.forEach(function (item) {
-      if (item.el.classList.contains('page-heading')) {
-        var sid = item.el.getAttribute('data-sec');
-        if (sid && sMap[sid]) cur = sMap[sid];
+  function hydrateAll() {
+    for (var i = 1; i <= pages.length; i++) {
+      hydratePage(i);
+    }
+  }
+
+  // IntersectionObserver for smooth lazy page hydration
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          var sec = entries[i].target;
+          var pgI = +sec.getAttribute('data-pg-i');
+          hydratePage(pgI);
+          io.unobserve(sec);
+        }
       }
-      item.sec = cur || running[item.page] || 'پیش از متن';
-    });
-  })();
+    }, { rootMargin: '900px 0px' });
+
+    for (var pi = 1; pi <= pages.length; pi++) {
+      if (pageSections[pi]) io.observe(pageSections[pi]);
+    }
+  } else {
+    hydrateAll();
+  }
+
+  // Hydrate initial visible pages immediately
+  hydrateWindow(1, 3);
 
   /* ---------- TOC ---------- */
   var tocEl = $('#toc');
@@ -373,14 +464,13 @@
       }
     });
 
-    function item(s, cls) {
+    function item(s) {
       return '<a class="toc-item" href="#' + s.id + '" data-id="' + s.id + '">' +
         '<span class="t">' + esc(s.t) + '</span>' +
         '<span class="pg-n">' + (s.p > 0 ? fa(s.p) : '') + '</span></a>';
     }
 
     var html = '<ul class="toc-l0">';
-    // front matter
     var front = [];
     for (var i = 0; i < BOOK.sections.length; i++) {
       if (BOOK.sections[i].l === 1) break;
@@ -392,7 +482,7 @@
       html += '</ul></li>';
     }
 
-    parts.forEach(function (p, pi) {
+    parts.forEach(function (p) {
       html += '<li class="toc-l1">' +
         item(p.s) +
         (p.sub ? '<div class="toc-part-sub">' + esc(p.sub) + '</div>' : '');
@@ -402,7 +492,7 @@
           var hasKids = sec.kids.length > 0;
           html += '<li class="toc-l2' + (hasKids ? ' has-kids' : '') + '">' +
             item(sec.s) +
-            (hasKids ? '<button class="toc-toggle" aria-label="گسترش">▾</button>' : '');
+            (hasKids ? '<button type="button" class="toc-toggle" aria-label="گسترش">▾</button>' : '');
           if (hasKids) {
             html += '<ul class="toc-l3-wrap">';
             sec.kids.forEach(function (k) { html += '<li class="toc-l3">' + item(k) + '</li>'; });
@@ -430,6 +520,8 @@
   /* ---------- view mode functions ---------- */
   function setPageMode(sec, mode) {
     if (!sec) return;
+    var pgI = +sec.getAttribute('data-pg-i');
+    if (pgI) hydratePage(pgI);
     sec.classList.remove('view-split', 'view-text', 'view-scan');
     sec.classList.add('view-' + mode);
     $$('.btn-pg-view', sec).forEach(function (btn) {
@@ -444,11 +536,15 @@
     $$('.view-btn').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-view') === mode);
     });
-    $$('.page').forEach(function (sec) {
-      var txtEl = sec.querySelector('.txtlayer');
-      if (!txtEl || !txtEl.children.length) return; // keep empty pages as scan
-      setPageMode(sec, mode);
-    });
+    for (var pi = 1; pi <= pages.length; pi++) {
+      var sec = pageSections[pi];
+      if (!sec || sec.getAttribute('data-has-content') !== '1') continue;
+      sec.classList.remove('view-split', 'view-text', 'view-scan');
+      sec.classList.add('view-' + mode);
+      $$('.btn-pg-view', sec).forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
+      });
+    }
     try { localStorage.setItem('book.viewMode', mode); } catch (e) {}
   }
 
@@ -459,7 +555,6 @@
       var btn = e.target.closest && e.target.closest('.view-btn');
       if (btn) setGlobalView(btn.getAttribute('data-view'));
     });
-    // Set initial active state
     $$('.view-btn', viewCtrl).forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-view') === currentGlobalView);
     });
@@ -475,10 +570,10 @@
     }
     var z = e.target.closest && e.target.closest('.btn-pg-zoom');
     if (z) {
-      var pgId = z.getAttribute('data-pg');
-      var imgEl = document.querySelector('#pg' + pgId + ' .facade img');
-      if (imgEl) {
-        openLightbox(imgEl.src, 'اسکرین‌شات ' + pageLabel(+pgId - 13) + ' از کتاب', +pgId);
+      var pgId = +z.getAttribute('data-pg');
+      var pg = pages[pgId - 1];
+      if (pg && pg.img) {
+        openLightbox(pg.img, pageLabel(pg.n) + ' — اسکرین‌شات اصلی کتاب', pgId);
       }
       return;
     }
@@ -496,18 +591,37 @@
 
   function revealEl(el) {
     var sec = el && el.closest ? el.closest('.page') : null;
-    if (sec && sec.classList.contains('view-scan')) {
-      setPageMode(sec, currentGlobalView === 'scan' ? 'split' : currentGlobalView);
+    if (sec) {
+      var pgI = +sec.getAttribute('data-pg-i');
+      if (pgI) hydrateWindow(pgI, 2);
+      if (sec.classList.contains('view-scan') && sec.getAttribute('data-has-content') === '1') {
+        setPageMode(sec, currentGlobalView === 'scan' ? (isMobileViewport() ? 'text' : 'split') : currentGlobalView);
+      }
     }
     return sec;
   }
 
-  function goToEl(el, cb) {
+  function goToPage(pgI) {
+    hydrateWindow(pgI, 2);
+    var sec = pageSections[pgI];
+    if (!sec) return;
+    revealEl(sec);
+    setTimeout(function () {
+      sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 25);
+  }
+
+  function goToSectionId(secId) {
+    var pgI = sectionPageMap[secId];
+    if (pgI) hydrateWindow(pgI, 2);
+    var el = document.getElementById(secId);
+    if (!el && pgI) el = pageSections[pgI];
+    if (!el) return;
     revealEl(el);
     setTimeout(function () {
-      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      if (cb) setTimeout(cb, 320);
-    }, 20);
+      var target = document.getElementById(secId) || el;
+      target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 30);
   }
 
   /* ---------- theme & font ---------- */
@@ -526,39 +640,68 @@
     setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
   });
 
-  var fs = 17;
-  try { fs = +(localStorage.getItem('book.fs') || 17); } catch (e) {}
+  var fs = isMobileViewport() ? 15.5 : 17;
+  try {
+    var savedFs = localStorage.getItem('book.fs');
+    if (savedFs) fs = +savedFs;
+  } catch (e) {}
   function setFs(v) {
-    fs = Math.min(24, Math.max(14, v));
+    fs = Math.min(24, Math.max(13, v));
     root.style.setProperty('--fs', fs + 'px');
     try { localStorage.setItem('book.fs', fs); } catch (e) {}
   }
   setFs(fs);
   $('#fontPlus').addEventListener('click', function () { setFs(fs + 1); });
   $('#fontMinus').addEventListener('click', function () { setFs(fs - 1); });
-  $('#btnPrint').addEventListener('click', function () { window.print(); });
 
-  /* ---------- sidebar / toc ---------- */
+  window.addEventListener('beforeprint', hydrateAll);
+  $('#btnPrint').addEventListener('click', function () {
+    hydrateAll();
+    setTimeout(function () { window.print(); }, 50);
+  });
+
+  /* ---------- sidebar / toc + mobile backdrop ---------- */
   var sidebar = $('#sidebar');
-  function openToc() { sidebar.classList.add('open'); }
-  function closeToc() { sidebar.classList.remove('open'); }
+  var backdrop = document.createElement('div');
+  backdrop.className = 'sidebar-backdrop';
+  document.body.appendChild(backdrop);
+
+  function openToc() {
+    sidebar.classList.add('open');
+    backdrop.classList.add('show');
+    if (isMobileViewport()) document.body.style.overflow = 'hidden';
+  }
+  function closeToc() {
+    sidebar.classList.remove('open');
+    backdrop.classList.remove('show');
+    document.body.style.overflow = '';
+  }
   $('#btnToc').addEventListener('click', function () {
-    if (window.innerWidth <= 860) {
-      sidebar.classList.toggle('open');
+    if (isMobileViewport()) {
+      if (sidebar.classList.contains('open')) closeToc();
+      else openToc();
     } else {
       sidebar.style.display = sidebar.style.display === 'none' ? '' : 'none';
     }
   });
   $('#btnCloseToc').addEventListener('click', closeToc);
+  backdrop.addEventListener('click', closeToc);
 
-  // toc click
+  // toc click & accordion toggle
   tocEl.addEventListener('click', function (e) {
-    var a = e.target.closest('.toc-item');
+    var tog = e.target.closest && e.target.closest('.toc-toggle');
+    if (tog) {
+      e.preventDefault();
+      var li = tog.closest('li');
+      if (li) li.classList.toggle('collapsed');
+      return;
+    }
+    var a = e.target.closest && e.target.closest('.toc-item');
     if (!a) return;
     e.preventDefault();
-    var el = document.getElementById(a.getAttribute('data-id'));
-    if (el) goToEl(el);
-    if (window.innerWidth <= 860) closeToc();
+    var secId = a.getAttribute('data-id');
+    if (secId) goToSectionId(secId);
+    if (isMobileViewport()) closeToc();
   });
 
   // toc filter
@@ -581,86 +724,117 @@
     });
   });
 
-  /* ---------- scroll spy for toc ---------- */
-  var headingOffsets = [];
-  function measureHeadings() {
-    headingOffsets = [];
-    Object.keys(sectionEls).forEach(function (id) {
-      var el = sectionEls[id];
-      headingOffsets.push({ id: id, el: el, top: el.getBoundingClientRect().top + window.scrollY });
-    });
-    headingOffsets.sort(function (a, b) { return a.top - b.top; });
-  }
-  measureHeadings();
+  /* ---------- lightweight scroll progress + active TOC + save position ---------- */
+  var bar = $('#progress i');
+  var toTop = $('#toTop');
+  var ticking = false;
+  var tocUpdateTimer = null;
 
-  function updateActive() {
-    var y = window.scrollY + 120;
-    var cur = null;
-    for (var i = 0; i < headingOffsets.length; i++) {
-      if (headingOffsets[i].top <= y) cur = headingOffsets[i].id;
+  var orderedSectionIds = BOOK.sections.map(function (s) { return s.id; });
+
+  function updateActiveAndPosition() {
+    var curSec = null;
+    for (var i = 0; i < orderedSectionIds.length; i++) {
+      var id = orderedSectionIds[i];
+      var el = document.getElementById(id);
+      if (!el) continue;
+      if (el.getBoundingClientRect().top <= 160) curSec = id;
       else break;
     }
-    if (cur !== currentSection) {
-      currentSection = cur;
+    if (curSec && curSec !== currentSection) {
+      currentSection = curSec;
       $$('.toc-item', tocEl).forEach(function (a) {
-        a.classList.toggle('active', a.getAttribute('data-id') === cur);
+        a.classList.toggle('active', a.getAttribute('data-id') === curSec);
       });
-      var act = $('.toc-item.active', tocEl);
-      if (act) {
-        var top = act.offsetTop - tocEl.clientHeight / 2;
-        tocEl.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      if (!isMobileViewport()) {
+        var act = $('.toc-item.active', tocEl);
+        if (act) {
+          var top = act.offsetTop - tocEl.clientHeight / 2;
+          tocEl.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
+      }
+    }
+
+    // Save current page position
+    for (var p = 1; p <= pages.length; p++) {
+      var sec = pageSections[p];
+      if (!sec) continue;
+      var rect = sec.getBoundingClientRect();
+      if (rect.bottom > 120) {
+        try { localStorage.setItem('book.pos', 'pg' + p); } catch (e) {}
+        break;
       }
     }
   }
 
-  /* ---------- progress + save position ---------- */
-  var bar = $('#progress i');
-  var toTop = $('#toTop');
-  var ticking = false;
   function onScroll() {
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(function () {
       var h = document.documentElement.scrollHeight - window.innerHeight;
-      var p = h > 0 ? (window.scrollY / h) * 100 : 0;
-      bar.style.width = p.toFixed(2) + '%';
-      toTop.classList.toggle('show', window.scrollY > 600);
-      updateActive();
+      var p = h > 0 ? Math.min(100, Math.max(0, (window.scrollY / h) * 100)) : 0;
+      bar.style.width = p.toFixed(1) + '%';
+      toTop.classList.toggle('show', window.scrollY > 500);
       ticking = false;
     });
+    if (!tocUpdateTimer) {
+      tocUpdateTimer = setTimeout(function () {
+        tocUpdateTimer = null;
+        updateActiveAndPosition();
+      }, 350);
+    }
   }
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', function () { measureHeadings(); onScroll(); });
   toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
-  // save position
-  var saveT = null;
-  window.addEventListener('scroll', function () {
-    if (saveT) return;
-    saveT = setTimeout(function () {
-      saveT = null;
-      var marks = $$('.pg-mark');
-      var cur = null;
-      for (var i = 0; i < marks.length; i++) {
-        if (marks[i].getBoundingClientRect().top < 200) cur = marks[i]; else break;
+  // Restore hash or saved reading position
+  function jumpInitialTarget() {
+    if (location.hash) {
+      var hashId = decodeURIComponent(location.hash.slice(1));
+      if (/^pg(\d+)$/.test(hashId)) {
+        var pNum = +RegExp.$1;
+        hydrateWindow(pNum, 2);
+        var pgEl = pageSections[pNum];
+        if (pgEl) setTimeout(function () { pgEl.scrollIntoView(); }, 40);
+        return;
       }
-      if (cur) { try { localStorage.setItem('book.pos', cur.id); } catch (e) {} }
-    }, 700);
-  }, { passive: true });
-
-  try {
-    var pos = localStorage.getItem('book.pos');
-    if (pos && location.hash === '') {
-      var savedEl = document.getElementById(pos);
-      if (savedEl) setTimeout(function () { savedEl.scrollIntoView(); }, 60);
+      if (/^p(\d+)$/.test(hashId)) {
+        var pNum2 = +RegExp.$1;
+        hydrateWindow(pNum2, 2);
+        var pgEl2 = pageSections[pNum2];
+        if (pgEl2) setTimeout(function () { pgEl2.scrollIntoView(); }, 40);
+        return;
+      }
+      if (sectionPageMap[hashId]) {
+        goToSectionId(hashId);
+        return;
+      }
+      var targetEl = document.getElementById(hashId);
+      if (targetEl) {
+        revealEl(targetEl);
+        setTimeout(function () { targetEl.scrollIntoView(); }, 40);
+        return;
+      }
     }
-  } catch (e) {}
-  if (location.hash) {
-    var targetEl = document.getElementById(location.hash.slice(1));
-    if (targetEl) setTimeout(function () { revealEl(targetEl); targetEl.scrollIntoView(); }, 60);
-  }
 
-  /* ---------- lightbox ---------- */
+    try {
+      var pos = localStorage.getItem('book.pos');
+      if (pos) {
+        var m = pos.match(/^p(?:g)?(\d+)$/);
+        if (m) {
+          var savedPg = +m[1];
+          if (savedPg > 1 && savedPg <= pages.length) {
+            hydrateWindow(savedPg, 2);
+            var savedEl = pageSections[savedPg];
+            if (savedEl) setTimeout(function () { savedEl.scrollIntoView(); }, 60);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  jumpInitialTarget();
+
+  /* ---------- lightbox (with mobile swipe support) ---------- */
   var lb = $('#lightbox'), lbImg = $('#lbImg'), lbCap = $('#lbCap');
   var lbIdx = -1;
   function openLightbox(src, cap, idx) {
@@ -690,6 +864,18 @@
     if (e.target.id === 'lbPrev' || (e.target.closest && e.target.closest('#lbPrev'))) stepScan(-1);
     if (e.target.id === 'lbNext' || (e.target.closest && e.target.closest('#lbNext'))) stepScan(1);
   });
+  var touchStartX = 0;
+  lb.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches.length === 1) touchStartX = e.touches[0].clientX;
+  }, { passive: true });
+  lb.addEventListener('touchend', function (e) {
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 55) {
+      stepScan(dx > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
   document.addEventListener('keydown', function (e) {
     if (lb.hidden) return;
     if (e.key === 'Escape') { closeLightbox(); return; }
@@ -700,9 +886,10 @@
   /* ---------- search ---------- */
   var overlay = $('#searchOverlay'), input = $('#searchInput');
   var resEl = $('#searchResults'), metaEl = $('#searchMeta');
-  var results = [], selIdx = -1, lastQuery = '', lastTokens = [];
+  var results = [], lastQuery = '', lastTokens = [];
 
   function openSearch() {
+    closeToc();
     overlay.hidden = false;
     document.body.style.overflow = 'hidden';
     setTimeout(function () { input.focus(); input.select(); }, 30);
@@ -819,10 +1006,10 @@
         '<span class="sr-sec">' + esc(r.sec) + '</span>' +
         '<span class="sr-badge">' + esc(r.label) + '</span>' +
         '<span class="sr-count">' + fa(r.hits.length) + ' مورد</span>' +
-        '<button class="sr-img" data-page="' + r.page + '">مشاهدهٔ تصویر</button>' +
+        '<button type="button" class="sr-img" data-page="' + r.page + '">مشاهدهٔ تصویر</button>' +
         '</div>';
       r.hits.slice(0, SNIPS).forEach(function (h) {
-        html += '<button class="sr-hit" data-page="' + r.page + '">' +
+        html += '<button type="button" class="sr-hit" data-page="' + r.page + '">' +
           snippet(h.item.text, lastQuery, lastTokens) + '</button>';
       });
       html += '</div>';
@@ -834,7 +1021,7 @@
   input.addEventListener('input', function () {
     clearTimeout(searchDebounce);
     var v = this.value;
-    searchDebounce = setTimeout(function () { runSearch(v); }, 120);
+    searchDebounce = setTimeout(function () { runSearch(v); }, 140);
   });
 
   resEl.addEventListener('click', function (e) {
@@ -850,16 +1037,17 @@
     }
     var hit = e.target.closest && e.target.closest('.sr-hit');
     if (hit) {
-      var pno = +hit.getAttribute('data-page');
-      var sec = document.getElementById('pg' + pno);
-      if (sec) {
-        closeSearch();
-        goToEl(sec);
-      }
+      var pno2 = +hit.getAttribute('data-page');
+      closeSearch();
+      goToPage(pno2);
     }
   });
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !overlay.hidden) {
+      closeSearch();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       openSearch();

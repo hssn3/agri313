@@ -53,22 +53,29 @@ export function getAuthHeaders(): Record<string, string> {
 }
 
 export async function fetchAuthStatus(): Promise<AuthSystemStatus> {
-  const res = await fetch(`${API_BASE}/auth/status`, {
-    headers: { ...getAuthHeaders() },
-  });
-  const json = await res.json();
-  if (!json.success) {
-    return {
-      isAuthenticated: false,
-      mode: 'open',
-      trialTokens: 3,
-      tokenCostAnalysis: 1,
-      tokenCostExcel: 1,
-      supportContact: '',
-      user: null,
-    };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${API_BASE}/auth/status`, {
+      headers: { ...getAuthHeaders() },
+      signal: controller.signal,
+    });
+    const json = await res.json();
+    if (!json.success) {
+      return {
+        isAuthenticated: false,
+        mode: 'open',
+        trialTokens: 3,
+        tokenCostAnalysis: 1,
+        tokenCostExcel: 1,
+        supportContact: '',
+        user: null,
+      };
+    }
+    return json.data as AuthSystemStatus;
+  } finally {
+    clearTimeout(timer);
   }
-  return json.data as AuthSystemStatus;
 }
 
 export async function registerUser(params: {
@@ -119,11 +126,14 @@ export async function redeemTokenCode(code: string): Promise<StudentUser> {
 export async function consumeActionToken(
   action: 'analysis' | 'excel'
 ): Promise<{ allowed: boolean; consumed: number; user: StudentUser | null; error?: string; status?: number }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
   try {
     const res = await fetch(`${API_BASE}/auth/consume`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ action }),
+      signal: controller.signal,
     });
     const json = await res.json();
     if (!res.ok || !json.success) {
@@ -141,8 +151,10 @@ export async function consumeActionToken(
       user: json?.data?.user ?? null,
     };
   } catch {
-    // در صورت عدم دسترسی به سرور (حالت آفلاین مرورگر)، اجرای محلی مسدود نشود
+    // در صورت عدم دسترسی یا کندی شبکه (حالت آفلاین مرورگر)، اجرای محلی مسدود نشود
     return { allowed: true, consumed: 0, user: null };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

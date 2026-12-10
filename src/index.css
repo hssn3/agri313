@@ -2,10 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../fonts/Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('../fonts/Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   * { box-sizing: border-box; }
-  html { direction: rtl; font-family: 'Vazirmatn', system-ui, sans-serif; }
-  body { @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white; }
+  html {
+    direction: rtl;
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white;
+    overflow-x: clip;
+  }
+  button, a, select, input {
+    touch-action: manipulation;
+  }
 }
 
 @layer components {

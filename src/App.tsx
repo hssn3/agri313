@@ -168,7 +168,7 @@ const App: React.FC = () => {
           </button>
 
           {/* Nav Links */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             {/* breadcrumb */}
             {view !== 'HOME' && view !== 'HISTORY' && view !== 'ADMIN' && (
               <div className="hidden md:flex items-center gap-1 text-xs text-slate-400 ml-2">
@@ -183,8 +183,9 @@ const App: React.FC = () => {
             <button
               onClick={() => { setView('HISTORY'); scrollTop(); }}
               title="پروژه‌های قبلی"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors ${view === 'HISTORY' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
-              📂 پروژه‌ها
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${view === 'HISTORY' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
+              <span>📂</span>
+              <span className="hidden sm:inline">پروژه‌ها</span>
               {projectCount > 0 && (
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${view === 'HISTORY' ? 'bg-white/20 text-white' : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'}`}>
                   {projectCount}
@@ -196,16 +197,17 @@ const App: React.FC = () => {
             <button
               onClick={() => setHowToOpen(true)}
               title="راهنمای گام‌به‌گام استفاده از سامانه"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors whitespace-nowrap"
             >
-              📘 نحوه استفاده
+              <span>📘</span>
+              <span className="hidden sm:inline">نحوه استفاده</span>
             </button>
 
             {/* راهنمای جامع علمی */}
             <button
               onClick={() => setGuideOpen(true)}
               title="راهنمای جامع علمی و فلوچارت انتخاب طرح آزمایشی"
-              className="hidden md:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md transition-all hover:scale-105"
+              className="hidden md:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md transition-all hover:scale-105 whitespace-nowrap"
             >
               🎓 راهنمای علمی
             </button>
@@ -217,9 +219,10 @@ const App: React.FC = () => {
                 target="_blank"
                 rel="noreferrer"
                 title="مشاهده متن کامل و اسکن‌های کتاب «طرح‌های آزمایشی در علوم کشاورزی» دکتر سیدعلی پیغمبری"
-                className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold hover:bg-emerald-100 transition-colors"
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold hover:bg-emerald-100 transition-colors whitespace-nowrap"
               >
-                📖 کتاب منبع
+                <span>📖</span>
+                <span className="hidden sm:inline">کتاب منبع</span>
               </a>
             )}
 
@@ -227,7 +230,7 @@ const App: React.FC = () => {
             <button
               onClick={() => { setAuthReason(''); setAuthModalOpen(true); }}
               title="حساب کاربری دانشجویی و شارژ توکن"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-black transition-all ${
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-black transition-all whitespace-nowrap ${
                 authStatus.user
                   ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 hover:bg-amber-100'
                   : 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100'
@@ -235,14 +238,14 @@ const App: React.FC = () => {
             >
               <span>🎟️</span>
               {authStatus.user ? (
-                <span>
+                <span className="hidden sm:inline">
                   {authStatus.user.name.split(' ')[0]} ·{' '}
                   <strong className="font-mono">
                     {authStatus.user.tokensRemaining === -1 ? '∞' : `${authStatus.user.tokensRemaining} توکن`}
                   </strong>
                 </span>
               ) : (
-                <span>ورود / توکن</span>
+                <span className="hidden sm:inline">ورود / توکن</span>
               )}
             </button>
 
