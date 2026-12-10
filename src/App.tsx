@@ -156,7 +156,7 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
       {/* Navbar */}
       <nav className="sticky top-0 z-50 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           {/* Logo */}
           <button onClick={() => { setView('HOME'); scrollTop(); }}
             className="flex items-center gap-2 text-lg font-black text-slate-800 dark:text-white hover:opacity-80 transition-opacity">
@@ -263,52 +263,52 @@ const App: React.FC = () => {
       </nav>
 
       {/* Main */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 pb-32">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-28 sm:pb-32">
 
         {/* HOME */}
         {view === 'HOME' && (
-          <div className="space-y-12">
+          <div className="space-y-8 sm:space-y-12">
             {/* Hero */}
-            <section className="text-center pt-8 pb-4">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-bold mb-6">
+            <section className="text-center pt-4 sm:pt-8 pb-2 sm:pb-4">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[11px] sm:text-xs font-bold mb-4 sm:mb-6 max-w-full">
                 {showBookRef
                   ? '🌾 منطبق بر کتاب «طرح‌های آزمایشی در علوم کشاورزی» — دکتر سیدعلی پیغمبری (دانشگاه تهران)'
                   : '🌾 پلتفرم تخصصی تحلیل آماری طرح‌های آزمایشی کشاورزی — محاسبات دقیق، سریع و آفلاین'}
               </div>
-              <h1 className="text-4xl md:text-5xl font-black text-slate-900 dark:text-white mb-4 leading-tight">
+              <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white mb-3 sm:mb-4 leading-snug sm:leading-tight">
                 سامانه هوشمند تحلیل و آموزش<br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500">
                   طرح‌های آزمایشی در علوم کشاورزی
                 </span>
               </h1>
-              <p className="max-w-3xl mx-auto text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="max-w-3xl mx-auto text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed px-1">
                 تحلیل کامل واریانس (ANOVA)، محاسبه ضریب تغییرات (CV%)، خطاهای چندگانه، برآورد داده گمشده یتس،
                 آزمون‌های مقایسه میانگین دانکن، توکی، LSD و دانت همراه با <strong>تولید کدهای رسمی SAS و R</strong> برای دفاع و مقالات علمی.
               </p>
-              <div className="flex items-center justify-center gap-3 mt-6 flex-wrap">
+              <div className="flex items-center justify-center gap-2.5 sm:gap-3 mt-5 sm:mt-6 flex-wrap">
                 <button
                   onClick={() => setHowToOpen(true)}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-md transition-all"
+                  className="px-4 sm:px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-md transition-all"
                 >
                   📘 راهنمای گام‌به‌گام استفاده
                 </button>
                 <button
                   onClick={() => setGuideOpen(true)}
-                  className="px-5 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100 transition-colors"
+                  className="px-4 sm:px-5 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-bold hover:bg-emerald-100 transition-colors"
                 >
                   🎓 انتخاب طرح مناسب آزمایش
                 </button>
               </div>
-              <div className="flex items-center justify-center gap-8 mt-8 flex-wrap">
+              <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-center gap-4 sm:gap-8 mt-6 sm:mt-8 max-w-md sm:max-w-none mx-auto">
                 {[
                   ['۵', 'طرح استاندارد'],
                   ['۵', 'آزمون مقایسه میانگین'],
                   showBookRef ? ['۴۲۲', 'صفحه کتاب منبع'] : ['۴', 'روش تبدیل داده و یتس'],
                   ['۱۰۰٪', 'کدهای SAS و R'],
                 ].map(([n, l]) => (
-                  <div key={l} className="text-center">
-                    <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{n}</p>
-                    <p className="text-xs text-slate-500 mt-1">{l}</p>
+                  <div key={l} className="text-center bg-white/70 dark:bg-slate-900/60 sm:bg-transparent sm:dark:bg-transparent rounded-2xl sm:rounded-none py-2.5 px-2 sm:p-0 border border-slate-200/70 dark:border-slate-800 sm:border-0">
+                    <p className="text-2xl sm:text-3xl font-black text-blue-600 dark:text-blue-400">{n}</p>
+                    <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">{l}</p>
                   </div>
                 ))}
               </div>
@@ -316,8 +316,8 @@ const App: React.FC = () => {
 
             {/* Design Cards */}
             <section>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-black text-slate-700 dark:text-slate-200">
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                <h2 className="text-base sm:text-xl font-black text-slate-700 dark:text-slate-200">
                   {showBookRef
                     ? 'طرح آزمایشی خود را انتخاب کنید یا مثال کتاب را با ۱ کلیک اجرا نمایید:'
                     : 'طرح آزمایشی خود را انتخاب کنید یا داده نمونه را با ۱ کلیک اجرا نمایید:'}
@@ -522,7 +522,7 @@ const App: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 py-8 px-6 text-center text-sm text-slate-400 no-print">
+      <footer className="border-t border-slate-200 dark:border-slate-800 py-8 pb-20 sm:pb-8 px-4 sm:px-6 text-center text-sm text-slate-400 no-print">
         <p className="font-bold">SmartAgri Analyze</p>
         <p className="text-xs mt-1">
           {showBookRef

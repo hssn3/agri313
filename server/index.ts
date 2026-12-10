@@ -96,7 +96,10 @@ function sendGzippedStatic(baseDir: string, maxAgeSec: number): express.RequestH
       res.setHeader('Content-Type', contentType);
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Vary', 'Accept-Encoding');
-      res.setHeader('Cache-Control', `public, max-age=${maxAgeSec}`);
+      res.setHeader(
+        'Cache-Control',
+        ext === '.html' ? 'no-cache, no-store, must-revalidate' : `public, max-age=${maxAgeSec}`,
+      );
       res.setHeader('Content-Length', String(gzBuf.length));
       if (req.method === 'HEAD') return res.status(200).end();
       return res.status(200).send(gzBuf);
@@ -133,7 +136,14 @@ app.use('/api', (_req, res) => {
 const bookPath = path.join(__dirname, '..', 'کتاب منبع');
 if (fs.existsSync(bookPath)) {
   const bookGz = sendGzippedStatic(bookPath, 86400);
-  const bookStatic = express.static(bookPath, { maxAge: '1d' });
+  const bookStatic = express.static(bookPath, {
+    maxAge: '1d',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      }
+    },
+  });
   app.use('/book', bookGz, bookStatic);
   app.use(encodeURI('/کتاب منبع'), bookGz, bookStatic);
   app.use('/کتاب منبع', bookGz, bookStatic);

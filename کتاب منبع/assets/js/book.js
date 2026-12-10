@@ -22,7 +22,7 @@
     });
   }
 
-  var isMobileViewport = function () { return window.innerWidth <= 860; };
+  var isMobileViewport = function () { return window.innerWidth <= 1024; };
 
   /* ---------- view mode management state ---------- */
   var currentGlobalView = isMobileViewport() ? 'text' : 'split';
@@ -172,10 +172,10 @@
       '<span class="n">' + esc(label) + '</span>' +
       (hasContent ?
         '<div class="pg-actions">' +
-          '<button type="button" class="btn-pg-view' + (kind === 'split' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="split" title="نمایش متن و اسکرین‌شات کنار هم">کنار هم</button>' +
+          '<button type="button" class="btn-pg-view' + (kind === 'split' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="split" title="نمایش متن و اسکن کنار هم">متن + اسکن</button>' +
           '<button type="button" class="btn-pg-view' + (kind === 'text' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="text" title="نمایش فقط متن">متن</button>' +
-          '<button type="button" class="btn-pg-view' + (kind === 'scan' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="scan" title="نمایش فقط اسکرین‌شات">اسکرین‌شات</button>' +
-          '<button type="button" class="btn-pg-zoom" data-pg="' + pg.i + '" title="بزرگ‌نمایی اسکرین‌شات صفحه">🔍</button>' +
+          '<button type="button" class="btn-pg-view' + (kind === 'scan' ? ' active' : '') + '" data-pg="' + pg.i + '" data-mode="scan" title="نمایش فقط اسکن کتاب">اسکن</button>' +
+          '<button type="button" class="btn-pg-zoom" data-pg="' + pg.i + '" title="بزرگ‌نمایی اسکن صفحه">🔍</button>' +
         '</div>' : '');
     sec.appendChild(mark);
 
@@ -548,17 +548,19 @@
     try { localStorage.setItem('book.viewMode', mode); } catch (e) {}
   }
 
-  // Topbar view control
-  var viewCtrl = $('#viewCtrl');
-  if (viewCtrl) {
-    viewCtrl.addEventListener('click', function (e) {
+  // Topbar view controls (desktop + mobile)
+  function bindViewControl(ctrlEl) {
+    if (!ctrlEl) return;
+    ctrlEl.addEventListener('click', function (e) {
       var btn = e.target.closest && e.target.closest('.view-btn');
       if (btn) setGlobalView(btn.getAttribute('data-view'));
     });
-    $$('.view-btn', viewCtrl).forEach(function (btn) {
+    $$('.view-btn', ctrlEl).forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-view') === currentGlobalView);
     });
   }
+  bindViewControl($('#viewCtrl'));
+  bindViewControl($('#mobileViewCtrl'));
 
   // Page marker action clicks
   document.addEventListener('click', function (e) {
@@ -605,6 +607,8 @@
     hydrateWindow(pgI, 2);
     var sec = pageSections[pgI];
     if (!sec) return;
+    currentPageIdx = pgI;
+    updateMobilePageBar(pgI);
     revealEl(sec);
     setTimeout(function () {
       sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -613,7 +617,11 @@
 
   function goToSectionId(secId) {
     var pgI = sectionPageMap[secId];
-    if (pgI) hydrateWindow(pgI, 2);
+    if (pgI) {
+      hydrateWindow(pgI, 2);
+      currentPageIdx = pgI;
+      updateMobilePageBar(pgI);
+    }
     var el = document.getElementById(secId);
     if (!el && pgI) el = pageSections[pgI];
     if (!el) return;
@@ -681,7 +689,12 @@
       if (sidebar.classList.contains('open')) closeToc();
       else openToc();
     } else {
-      sidebar.style.display = sidebar.style.display === 'none' ? '' : 'none';
+      document.body.classList.toggle('toc-hidden');
+    }
+  });
+  window.addEventListener('resize', function () {
+    if (!isMobileViewport() && sidebar.classList.contains('open')) {
+      closeToc();
     }
   });
   $('#btnCloseToc').addEventListener('click', closeToc);
@@ -755,16 +768,110 @@
       }
     }
 
-    // Save current page position
+    // Save current page position & update mobile reader bar
     for (var p = 1; p <= pages.length; p++) {
       var sec = pageSections[p];
       if (!sec) continue;
       var rect = sec.getBoundingClientRect();
       if (rect.bottom > 120) {
+        currentPageIdx = p;
+        updateMobilePageBar(p);
         try { localStorage.setItem('book.pos', 'pg' + p); } catch (e) {}
         break;
       }
     }
+  }
+
+  /* ---------- mobile reader bottom bar & quick jump ---------- */
+  var currentPageIdx = 1;
+  var mrbPageLabel = $('#mrbPageLabel');
+  var jumpOverlay = $('#jumpOverlay');
+  var jumpInput = $('#jumpInput');
+  var jumpForm = $('#jumpForm');
+
+  function updateMobilePageBar(pgI) {
+    if (!mrbPageLabel) return;
+    var pg = pages[pgI - 1];
+    if (!pg) return;
+    mrbPageLabel.textContent = pg.n > 0 ? ('صفحهٔ ' + fa(pg.n) + ' از ' + fa(BOOK.meta.pages || 422)) : pageLabel(pg.n);
+  }
+  updateMobilePageBar(1);
+
+  var mrbPrev = $('#mrbPrev');
+  var mrbNext = $('#mrbNext');
+  var mrbPageBtn = $('#mrbPageBtn');
+  var mrbScanCurrent = $('#mrbScanCurrent');
+
+  if (mrbPrev) {
+    mrbPrev.addEventListener('click', function () {
+      var target = Math.max(1, currentPageIdx - 1);
+      currentPageIdx = target;
+      updateMobilePageBar(target);
+      goToPage(target);
+    });
+  }
+  if (mrbNext) {
+    mrbNext.addEventListener('click', function () {
+      var target = Math.min(pages.length, currentPageIdx + 1);
+      currentPageIdx = target;
+      updateMobilePageBar(target);
+      goToPage(target);
+    });
+  }
+  if (mrbScanCurrent) {
+    mrbScanCurrent.addEventListener('click', function () {
+      var pg = pages[currentPageIdx - 1];
+      if (pg && pg.img) {
+        openLightbox(pg.img, pageLabel(pg.n) + ' — اسکن اصلی کتاب', currentPageIdx);
+      }
+    });
+  }
+
+  function openJump() {
+    if (!jumpOverlay) return;
+    closeToc();
+    jumpOverlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (jumpInput) {
+      var pg = pages[currentPageIdx - 1];
+      jumpInput.value = pg && pg.n > 0 ? String(pg.n) : '';
+      setTimeout(function () { jumpInput.focus(); jumpInput.select(); }, 30);
+    }
+  }
+  function closeJump() {
+    if (!jumpOverlay) return;
+    jumpOverlay.hidden = true;
+    document.body.style.overflow = '';
+  }
+  if (mrbPageBtn) mrbPageBtn.addEventListener('click', openJump);
+  var jumpClose = $('#jumpClose');
+  if (jumpClose) jumpClose.addEventListener('click', closeJump);
+  if (jumpOverlay) {
+    jumpOverlay.addEventListener('click', function (e) {
+      if (e.target === jumpOverlay) closeJump();
+      var sc = e.target.closest && e.target.closest('[data-jump-page]');
+      if (sc) {
+        var bookPageNum = +sc.getAttribute('data-jump-page');
+        var idx = Math.min(pages.length, Math.max(1, bookPageNum + 13));
+        closeJump();
+        currentPageIdx = idx;
+        updateMobilePageBar(idx);
+        goToPage(idx);
+      }
+    });
+  }
+  if (jumpForm) {
+    jumpForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var val = parseInt(String(jumpInput.value || '').replace(/[۰-۹]/g, function (d) { return String(FA_DIGITS.indexOf(d)); }), 10);
+      if (!isNaN(val) && val >= 1) {
+        var idx = Math.min(pages.length, Math.max(1, val + 13));
+        closeJump();
+        currentPageIdx = idx;
+        updateMobilePageBar(idx);
+        goToPage(idx);
+      }
+    });
   }
 
   function onScroll() {
@@ -794,6 +901,8 @@
       if (/^pg(\d+)$/.test(hashId)) {
         var pNum = +RegExp.$1;
         hydrateWindow(pNum, 2);
+        currentPageIdx = pNum;
+        updateMobilePageBar(pNum);
         var pgEl = pageSections[pNum];
         if (pgEl) setTimeout(function () { pgEl.scrollIntoView(); }, 40);
         return;
@@ -801,6 +910,8 @@
       if (/^p(\d+)$/.test(hashId)) {
         var pNum2 = +RegExp.$1;
         hydrateWindow(pNum2, 2);
+        currentPageIdx = pNum2;
+        updateMobilePageBar(pNum2);
         var pgEl2 = pageSections[pNum2];
         if (pgEl2) setTimeout(function () { pgEl2.scrollIntoView(); }, 40);
         return;
@@ -825,6 +936,8 @@
           var savedPg = +m[1];
           if (savedPg > 1 && savedPg <= pages.length) {
             hydrateWindow(savedPg, 2);
+            currentPageIdx = savedPg;
+            updateMobilePageBar(savedPg);
             var savedEl = pageSections[savedPg];
             if (savedEl) setTimeout(function () { savedEl.scrollIntoView(); }, 60);
           }
@@ -1044,9 +1157,10 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !overlay.hidden) {
-      closeSearch();
-      return;
+    if (e.key === 'Escape') {
+      if (jumpOverlay && !jumpOverlay.hidden) { closeJump(); return; }
+      if (!overlay.hidden) { closeSearch(); return; }
+      if (sidebar.classList.contains('open')) { closeToc(); return; }
     }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();

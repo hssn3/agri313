@@ -2,63 +2,89 @@
 <html lang="fa" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>طرح‌های آزمایشی در علوم کشاورزی — دکتر سیدعلی پیغمبری</title>
 <meta name="description" content="نسخهٔ کامل و جستجوپذیر کتاب «طرح‌های آزمایشی در علوم کشاورزی» تألیف دکتر سیدعلی پیغمبری، استاد دانشگاه تهران">
 <meta name="author" content="دکتر سیدعلی پیغمبری">
-<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-<link rel="stylesheet" href="assets/css/book.css">
+<meta name="theme-color" content="#1f6f43">
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css?v=3.0">
+<link rel="stylesheet" href="assets/css/book.css?v=3.0">
 </head>
 <body>
 
 <div class="progress" id="progress" aria-hidden="true"><i></i></div>
 
 <header class="topbar">
-  <div class="topbar-right">
-    <button class="icon-btn" id="btnToc" title="فهرست مطالب (F)" aria-label="فهرست مطالب">
-      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
-    </button>
-    <div class="brand">
-      <span class="brand-title">طرح‌های آزمایشی در علوم کشاورزی</span>
-      <span class="brand-sub">دکتر سیدعلی پیغمبری — دانشگاه تهران</span>
+  <div class="topbar-row-main">
+    <div class="topbar-right">
+      <button class="icon-btn" id="btnToc" title="فهرست مطالب (F)" aria-label="فهرست مطالب">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+      </button>
+      <a class="back-app-btn" href="../" title="بازگشت به سامانه تحلیل SmartAgri">
+        <svg viewBox="0 0 24 24" width="15" height="15"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        <span>سامانه</span>
+      </a>
+      <div class="brand">
+        <span class="brand-title">طرح‌های آزمایشی در علوم کشاورزی</span>
+        <span class="brand-sub">دکتر سیدعلی پیغمبری — دانشگاه تهران</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <button class="search-open" id="searchOpen" aria-label="جستجو در کتاب" title="جستجو در متن کتاب (Ctrl+K)">
+        <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="search-label">جستجو در متن کتاب…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+    </div>
+
+    <div class="topbar-view desktop-view-slot">
+      <div class="view-ctrl" id="viewCtrl" role="radiogroup" aria-label="حالت نمایش">
+        <button type="button" class="view-btn" id="btnViewText" data-view="text" title="نمایش متن خوانای کتاب">
+          <svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 6h16M4 12h16M4 18h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>متن خوانا</span>
+        </button>
+        <button type="button" class="view-btn active" id="btnViewSplit" data-view="split" title="نمایش متن و اسکن کتاب کنار هم">
+          <svg viewBox="0 0 24 24" width="15" height="15"><rect x="3" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span>متن + اسکن</span>
+        </button>
+        <button type="button" class="view-btn" id="btnViewScan" data-view="scan" title="نمایش اسکن اصلی صفحات کتاب">
+          <svg viewBox="0 0 24 24" width="15" height="15"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span>اسکن کتاب</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="topbar-left">
+      <div class="font-ctrl" aria-label="اندازه متن">
+        <button type="button" class="icon-btn font-btn" id="fontMinus" title="کوچک‌تر کردن متن" aria-label="کوچک‌تر کردن متن">ا−</button>
+        <button type="button" class="icon-btn font-btn" id="fontPlus" title="بزرگ‌تر کردن متن" aria-label="بزرگ‌تر کردن متن">ا+</button>
+      </div>
+      <button type="button" class="icon-btn" id="btnTheme" title="تغییر حالت شب و روز" aria-label="تغییر حالت شب و روز">
+        <svg class="ic-moon" viewBox="0 0 24 24" width="19" height="19"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
+        <svg class="ic-sun" viewBox="0 0 24 24" width="19" height="19"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btnPrint" title="چاپ / ذخیرهٔ PDF" aria-label="چاپ">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path d="M6 9V3h12v6M6 18H4v-8h16v8h-2M8 14h8v7H8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
+      </button>
     </div>
   </div>
 
-  <div class="topbar-center">
-    <button class="search-open" id="searchOpen" aria-label="جستجو در کتاب">
-      <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span>جستجو در متن کتاب…</span>
-      <kbd>Ctrl K</kbd>
-    </button>
-  </div>
-
-  <div class="topbar-view">
-    <div class="view-ctrl" id="viewCtrl" role="radiogroup" aria-label="حالت نمایش">
-      <button class="view-btn active" id="btnViewSplit" data-view="split" title="نمایش دو ستونه: متن و اسکرین‌شات در کنار هم">
-        <svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-        <span>کنار هم</span>
+  <!-- نوار سوییچ حالت نمایش اختصاصی موبایل/تبلت -->
+  <div class="topbar-row-mobile">
+    <div class="view-ctrl mobile-view-ctrl" id="mobileViewCtrl" role="radiogroup" aria-label="حالت نمایش موبایل">
+      <button type="button" class="view-btn" data-view="text">
+        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>متن خوانا</span>
       </button>
-      <button class="view-btn" id="btnViewText" data-view="text" title="نمایش فقط متن کتاب">
-        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 6h16M4 12h16M4 18h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span>متن</span>
+      <button type="button" class="view-btn" data-view="scan">
+        <svg viewBox="0 0 24 24" width="14" height="14"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span>اسکن کتاب</span>
       </button>
-      <button class="view-btn" id="btnViewScan" data-view="scan" title="نمایش فقط اسکرین‌شات کتاب">
-        <svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-        <span>اسکرین‌شات</span>
+      <button type="button" class="view-btn" data-view="split">
+        <svg viewBox="0 0 24 24" width="14" height="14"><rect x="3" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="3" width="8" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span>متن + اسکن</span>
       </button>
-    </div>
-  </div>
-
-  <div class="topbar-left">
-    <button class="icon-btn" id="btnPrint" title="چاپ / ذخیرهٔ PDF" aria-label="چاپ">
-      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 9V3h12v6M6 18H4v-8h16v8h-2M8 14h8v7H8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
-    </button>
-    <button class="icon-btn" id="btnTheme" title="حالت شب" aria-label="حالت شب">
-      <svg class="ic-moon" viewBox="0 0 24 24" width="20" height="20"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
-    </button>
-    <div class="font-ctrl">
-      <button class="icon-btn" id="fontMinus" title="کوچک‌تر" aria-label="کوچک‌تر کردن متن">ا-</button>
-      <button class="icon-btn" id="fontPlus" title="بزرگ‌تر" aria-label="بزرگ‌تر کردن متن">ا+</button>
     </div>
   </div>
 </header>
@@ -66,13 +92,16 @@
 <div class="layout">
   <aside class="sidebar" id="sidebar" aria-label="فهرست مطالب">
     <div class="sidebar-head">
-      <h2>فهرست مطالب</h2>
-      <button class="icon-btn sm" id="btnCloseToc" aria-label="بستن">
+      <div class="sidebar-head-title">
+        <span class="sidebar-badge">📚</span>
+        <h2>فهرست مطالب کتاب</h2>
+      </div>
+      <button type="button" class="icon-btn sm" id="btnCloseToc" aria-label="بستن فهرست">
         <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
     <div class="toc-filter">
-      <input type="search" id="tocFilter" placeholder="جستجو در فهرست…" aria-label="جستجو در فهرست">
+      <input type="search" id="tocFilter" placeholder="جستجو در فهرست سرفصل‌ها…" aria-label="جستجو در فهرست">
     </div>
     <nav class="toc" id="toc"></nav>
     <div class="sidebar-foot">
@@ -86,7 +115,7 @@
     <footer class="book-foot">
       <div class="foot-card">
         <h3>دربارهٔ این نسخهٔ دیجیتال</h3>
-        <p>این نسخهٔ دیجیتال کتاب «طرح‌های آزمایشی در علوم کشاورزی» (۴۲۹ برگ، ۱۱ بخش و ضمائم) با تطبیق دقیق صفحه‌به‌صفحه با اسکرین‌شات و اسکن اصلی کتاب بازطراحی شده است. برای بررسی دقیق، حالت «کنار هم» متن ساختاریافتهٔ HTML شامل فرمول‌های ریاضی، جداول آماری، نمودارها و نقشه‌های آزمایشی را دقیقاً در کنار اسکرین‌شات همان برگ کتاب نمایش می‌دهد. همچنین می‌توانید با دکمه‌های بالای صفحه یا هر برگه، حالت نمایش را بین «کنار هم»، «فقط متن» و «فقط اسکرین‌شات» تغییر دهید. تمام متن‌ها و جداول کتاب کاملاً قابل جستجو و خوانا هستند.</p>
+        <p>این نسخهٔ دیجیتال کتاب «طرح‌های آزمایشی در علوم کشاورزی» (۴۲۹ برگ، ۱۱ بخش و ضمائم) با تطبیق دقیق صفحه‌به‌صفحه با اسکن اصلی کتاب بازطراحی شده است. می‌توانید در حالت «متن خوانا»، «اسکن کتاب» یا «متن + اسکن» مطالعه کنید و تمام فرمول‌ها، جداول آماری و سرفصل‌ها را به‌صورت آنی جستجو نمایید.</p>
         <ul class="foot-stats">
           <li><b id="stPages">—</b><span>برگ کتاب</span></li>
           <li><b id="stSections">—</b><span>سرفصل</span></li>
@@ -94,9 +123,48 @@
           <li><b id="stImages">—</b><span>شکل و نمودار</span></li>
         </ul>
       </div>
-      <p class="copy">تألیف: دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران · نسخهٔ دیجیتال تعاملی برای مطالعهٔ آفلاین</p>
+      <p class="copy">تألیف: دکتر سیدعلی پیغمبری — انتشارات دانشگاه تهران · نسخهٔ دیجیتال تعاملی</p>
     </footer>
   </main>
+</div>
+
+<!-- نوار ناوبری پایین موبایل (کتاب‌خوان) -->
+<nav class="mobile-reader-bar" id="mobileReaderBar" aria-label="ناوبری سریع صفحات">
+  <button type="button" class="mrb-btn" id="mrbPrev" aria-label="صفحه قبل" title="صفحه قبل">
+    <svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+  </button>
+  <button type="button" class="mrb-page-pill" id="mrbPageBtn" title="رفتن به شماره صفحه دلخواه">
+    <span id="mrbPageLabel">جلد کتاب</span>
+    <span class="mrb-page-sub" id="mrbPageSub">پرش به صفحه ▾</span>
+  </button>
+  <button type="button" class="mrb-btn" id="mrbNext" aria-label="صفحه بعد" title="صفحه بعد">
+    <svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+  </button>
+  <button type="button" class="mrb-btn mrb-scan" id="mrbScanCurrent" aria-label="مشاهده اسکن این صفحه" title="اسکن این صفحه">
+    <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+</nav>
+
+<!-- پاپ‌آپ پرش سریع به صفحه -->
+<div class="overlay" id="jumpOverlay" hidden>
+  <div class="jump-panel" role="dialog" aria-modal="true" aria-label="رفتن به صفحه">
+    <div class="jump-head">
+      <h3>رفتن به شماره صفحه کتاب</h3>
+      <button type="button" class="icon-btn sm" id="jumpClose" aria-label="بستن">✕</button>
+    </div>
+    <form id="jumpForm" class="jump-form">
+      <input type="number" id="jumpInput" min="1" max="422" inputmode="numeric" placeholder="مثلاً: 29 یا 318" required>
+      <button type="submit" class="jump-submit">برو به صفحه</button>
+    </form>
+    <div class="jump-shortcuts">
+      <button type="button" data-jump-page="1">بخش ۱ (ص ۱)</button>
+      <button type="button" data-jump-page="27">CRD (ص ۲۷)</button>
+      <button type="button" data-jump-page="87">RCBD (ص ۸۷)</button>
+      <button type="button" data-jump-page="125">مربع لاتین (ص ۱۲۵)</button>
+      <button type="button" data-jump-page="199">فاکتوریل (ص ۱۹۹)</button>
+      <button type="button" data-jump-page="313">کرت خردشده (ص ۳۱۳)</button>
+    </div>
+  </div>
 </div>
 
 <!-- search overlay -->
@@ -105,7 +173,7 @@
     <div class="search-bar">
       <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input type="search" id="searchInput" placeholder="واژه یا عبارت را بنویسید…" autocomplete="off" spellcheck="false" aria-label="عبارت جستجو">
-      <button class="icon-btn sm" id="searchClose" aria-label="بستن جستجو">
+      <button type="button" class="icon-btn sm" id="searchClose" aria-label="بستن جستجو">
         <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
@@ -121,20 +189,20 @@
 
 <!-- lightbox -->
 <div class="lightbox" id="lightbox" hidden>
-  <button class="lb-close" id="lbClose" aria-label="بستن">&times;</button>
-  <button class="lb-nav" id="lbPrev" title="صفحهٔ قبل" aria-label="صفحهٔ قبل">›</button>
-  <button class="lb-nav" id="lbNext" title="صفحهٔ بعد" aria-label="صفحهٔ بعد">‹</button>
+  <button type="button" class="lb-close" id="lbClose" aria-label="بستن">&times;</button>
+  <button type="button" class="lb-nav" id="lbPrev" title="صفحهٔ قبل" aria-label="صفحهٔ قبل">›</button>
+  <button type="button" class="lb-nav" id="lbNext" title="صفحهٔ بعد" aria-label="صفحهٔ بعد">‹</button>
   <img id="lbImg" alt="">
   <div class="lb-cap" id="lbCap"></div>
 </div>
 
-<button class="to-top" id="toTop" title="بازگشت به بالا" aria-label="بازگشت به بالا">
-  <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<button type="button" class="to-top" id="toTop" title="بازگشت به بالا" aria-label="بازگشت به بالا">
+  <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </button>
 
-<script src="assets/vendor/katex/katex.min.js"></script>
-<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
-<script src="assets/js/book-data.js"></script>
-<script src="assets/js/book.js" defer></script>
+<script src="assets/vendor/katex/katex.min.js?v=3.0"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js?v=3.0"></script>
+<script src="assets/js/book-data.js?v=3.0"></script>
+<script src="assets/js/book.js?v=3.0" defer></script>
 </body>
 </html>

@@ -109,9 +109,10 @@ export const FinalReport: React.FC<Props> = ({
       </div>
 
       {/* جدول خلاصه نتایج */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-6 shadow-sm">
         <h3 className="font-black text-slate-800 dark:text-white mb-4">خلاصه نتایج برترین تیمارها</h3>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-xs sm:text-sm min-w-[460px]">
           <thead>
             <tr className="bg-slate-700 text-white text-xs">
               <th className="px-3 py-2 text-right font-bold">صفت</th>
@@ -154,6 +155,7 @@ export const FinalReport: React.FC<Props> = ({
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
