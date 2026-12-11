@@ -5,8 +5,7 @@ import { useBookRef } from '../contexts/BookRefContext';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  trialTokens: number;
-  onOpenAuth: () => void;
+  
   onOpenScientificGuide: () => void;
 }
 
@@ -15,8 +14,7 @@ type HelpTab = 'quickstart' | 'data' | 'tokens' | 'outputs';
 export const UserGuideModal: React.FC<Props> = ({
   isOpen,
   onClose,
-  trialTokens,
-  onOpenAuth,
+  
   onOpenScientificGuide,
 }) => {
   const { showBookRef } = useBookRef();
@@ -52,7 +50,7 @@ export const UserGuideModal: React.FC<Props> = ({
           {[
             { id: 'quickstart', label: '🚀 شروع سریع (۴ گام)' },
             { id: 'data', label: '📊 ورود داده و فایل CSV' },
-            { id: 'tokens', label: '🎟️ حساب کاربری و توکن‌ها' },
+            { id: 'tokens', label: '🔓 دسترسی و محدودیت‌ها' },
             { id: 'outputs', label: '📄 خروجی پایان‌نامه و مقاله' },
           ].map(t => (
             <button
@@ -174,33 +172,21 @@ export const UserGuideModal: React.FC<Props> = ({
                     </ul>
                   </div>
                   <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900">
-                    <p className="font-black text-blue-600 dark:text-blue-400 mb-1">🎟️ موارد نیازمند توکن</p>
+                    <p className="font-black text-blue-600 dark:text-blue-400 mb-1">🔓 وضعیت دسترسی</p>
                     <ul className="list-disc list-inside space-y-1 text-slate-600 dark:text-slate-300">
-                      <li><strong>تحلیل داده‌های اختصاصی شما:</strong> مصرف ۱ توکن به ازای هر بار اجرای تحلیل روی داده‌های واردشده</li>
-                      <li><strong>خروجی اکسل پایان‌نامه (.xlsx):</strong> مصرف ۱ توکن به ازای دریافت فایل اکسل چندبرگی کامل</li>
-                      <li>با ثبت‌نام رایگان، <strong>{trialTokens} توکن هدیه</strong> دریافت می‌کنید</li>
+                      <li><strong>تحلیل داده‌های اختصاصی شما:</strong> بدون ورود، بدون رمز و بدون کسر هزینه</li>
+                      <li><strong>خروجی اکسل پایان‌نامه (.xlsx):</strong> بدون ورود، بدون رمز و بدون کسر هزینه</li>
+                      
                     </ul>
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div>
-                  <p className="font-black text-slate-800 dark:text-white text-sm">کد اشتراک یا توکن دارید؟</p>
-                  <p className="text-slate-500 mt-0.5">
-                    کد لایسنس خود را (به شکل <span className="font-mono" dir="ltr">AGRI-XXXX-XXXX</span>) در پنجره حساب کاربری وارد کنید تا موجودی شما فوراً شارژ شود.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenAuth();
-                  }}
-                  className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black whitespace-nowrap"
-                >
-                  🎟️ ورود / فعال‌سازی کد توکن
-                </button>
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <p className="font-black text-slate-800 dark:text-white text-sm">دسترسی آزاد</p>
+                <p className="text-slate-500 mt-0.5">
+                  در این نسخه نیازی به ثبت‌نام، رمز عبور یا کد توکن نیست و همه امکانات بدون محدودیت در دسترس هستند.
+                </p>
               </div>
             </div>
           )}

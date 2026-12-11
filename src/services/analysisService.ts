@@ -4,7 +4,10 @@
  */
 import type { DataRow, ExperimentalConfig, DesignType, AnalysisResult } from '../types';
 import { API_BASE as BASE } from './apiBase';
-import { getAuthHeaders } from './authStore';
+/** ثبت شمارندهٔ تحلیل موفق روی سرور؛ خطا بر تجربهٔ کاربر تأثیری ندارد. */
+export function recordAnalysis(): void {
+  fetch(`${BASE}/stats/analysis`, { method: 'POST' }).catch(() => undefined);
+}
 
 export async function parseCSV(csv: string, traits: string[]): Promise<{ rows: DataRow[]; headers: string[] }> {
   const res = await fetch(`${BASE}/analysis/parse-csv`, {
@@ -24,7 +27,7 @@ export function getSampleUrl(designType: DesignType): string {
 export async function exportToExcel(analysisResult: AnalysisResult, config: ExperimentalConfig, designTitle: string): Promise<void> {
   const res = await fetch(`${BASE}/export/excel`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ analysisResult, config, designTitle }),
   });
   if (!res.ok) throw new Error('خطا در خروجی Excel');

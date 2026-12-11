@@ -83,15 +83,25 @@ function assertValid(data: DataRow[], designType: DesignType, cfg?: Experimental
   if (msgs.length) throw new Error(msgs.join(' '));
 }
 
+/**
+ * تشخیص سطر خطا در جدول ANOVA: همهٔ سطرهای خطا با «خطا» (یا Error) شروع می‌شوند.
+ * جست‌وجوی «شامل بودن» اشتباه است، چون نام فاکتور کاربر (مثلاً «خطای کاشت») نباید سطر خطا حساب شود.
+ */
+function isErrorSource(name: string): boolean {
+  const n = name.trim();
+  return n.startsWith('خطا') || n.toLowerCase().startsWith('error');
+}
+
 function makeSource(
   source: string, df: number, ss: number, ms: number,
   f: number, df1: number, df2: number, ems?: string
 ): AnovaSource {
   return {
     source, df,
-    ss: Math.round(ss * 1e6) / 1e6,
-    ms: Math.round(ms * 1e6) / 1e6,
-    fCalc: Math.round(f * 1e6) / 1e6,
+    // دقت کامل نگه داشته می‌شود؛ گرد کردن فقط در لایه نمایش انجام شود (جلوگیری از MSE=0 برای داده‌های با مقیاس کوچک)
+    ss,
+    ms,
+    fCalc: f,
     fTab05: df1 > 0 && df2 > 0 ? fCritical(0.05, df1, df2) : 0,
     fTab01: df1 > 0 && df2 > 0 ? fCritical(0.01, df1, df2) : 0,
     significance: getSig(f, df1, df2),
@@ -103,8 +113,8 @@ function makeSource(
 function errorRow(df: number, ss: number, ms: number, label = 'خطای آزمایشی (Error)', ems = 'σ_e²'): AnovaSource {
   return {
     source: label, df,
-    ss: Math.round(ss * 1e6) / 1e6,
-    ms: Math.round(ms * 1e6) / 1e6,
+    ss,
+    ms,
     fCalc: 0, fTab05: 0, fTab01: 0,
     significance: 'ns', pValue: 1,
     ems,
@@ -239,7 +249,9 @@ export class StatsEngine {
       if (t < 2 || N < 3) return;
 
       const euLists = Object.values(euMap).flatMap(reps => Object.values(reps));
-      const hasSubsampling = (cfg?.samplesPerUnit ?? 1) > 1 || euLists.some(arr => arr.length > 1);
+      // چندمشاهده‌ای فقط وقتی معتبر است که تعداد واحدهای آزمایشی از تعداد تیمارها بیشتر باشد (df خطای آزمایشی > 0)؛
+      // در غیر این صورت (مثلاً همه تکرارها با یک شماره rep) داده به‌صورت CRD معمولی تحلیل می‌شود.
+      const hasSubsampling = euLists.length > t && ((cfg?.samplesPerUnit ?? 1) > 1 || euLists.some(arr => arr.length > 1));
 
       const G = sum(allVals);
       const CF = (G * G) / N;
@@ -1470,7 +1482,7 @@ export class StatsEngine {
     // در طرح‌های چندمشاهده‌ای (Subsampling) خطای آزمایشی (و نه خطای نمونه‌برداری) مبنای مقایسه است؛
     // در طرح کرت‌های خردشده (Split-Plot) خطای ب (آخرین خطای غیرنمونه‌برداری) مبنای مقایسه است.
     const nonSamplingErrRows = anova.sources.filter(s =>
-      (s.source.includes('خطا') || s.source.toLowerCase().includes('error')) &&
+      isErrorSource(s.source) &&
       !s.source.includes('نمونه‌برداری') &&
       !s.source.toLowerCase().includes('sampling')
     );
@@ -1483,14 +1495,17 @@ export class StatsEngine {
     );
     const anySigSrc = anova.sources.find(s =>
       !s.source.includes('کل') && !s.source.includes('Total') &&
-      !s.source.includes('خطا') && !s.source.toLowerCase().includes('error') &&
+      !isErrorSource(s.source) &&
       !s.source.includes('تکرار') && !s.source.includes('Replication') &&
       !s.source.includes('بلوک') && !s.source.includes('Block') &&
       !s.source.includes('ردیف') && !s.source.includes('ستون') &&
       s.significance !== 'ns' && s.fCalc > 0
     );
-    const mse = errSrc?.ms ?? 1;
-    const dfE = errSrc?.df ?? 1;
+    if (!errSrc || !(errSrc.df > 0) || !Number.isFinite(errSrc.ms)) {
+      throw new Error('مقایسهٔ میانگین‌ها ممکن نیست: سطر خطای آزمایشی با درجهٔ آزادی مثبت در جدول ANOVA یافت نشد (تعداد تکرار کافی نیست).');
+    }
+    const mse = errSrc.ms;
+    const dfE = errSrc.df;
     const isSignificant = (treatSrc ? treatSrc.significance !== 'ns' : false) || (!!anySigSrc);
 
     const tMeans: Record<string, number[]> = {};
@@ -1531,11 +1546,29 @@ export class StatsEngine {
     if (method === 'DUNNETT') {
       const control = meansList.find(m =>
         m.name.includes('شاهد') || m.name.toLowerCase().includes('control') || m.name.toLowerCase().includes('check')
-      ) || meansList[meansList.length - 1];
+      ) || meansList.find(m => m.name === Object.keys(tMeans)[0]) || meansList[0];
+      // اگر نامی شبیه «شاهد/control/check» نبود، اولین تیمار فهرست‌شده (قرارداد رایج) شاهد است؛
+      // دیگر «کمترین میانگین» به‌عنوان شاهد انتخاب نمی‌شود (انتخاب وابسته به نتیجه از نظر علمی نادرست است).
 
       const numComp = Math.max(1, k - 1);
       const tPrime = dunnettCritical(0.05, numComp, dfE, true);
       const baseCritVal = tPrime * Math.sqrt((2 * mse) / Math.max(1, control.n || r));
+
+      // مقادیر بحرانی دانت برای حالت متعادل (ρ = ۰٫۵) محاسبه می‌شوند؛
+      // با تکرارهای نامساوی، همبستگی مقایسه‌ها دیگر ۰٫۵ نیست و نتیجه «تقریبی» است.
+      const dunnettNotes: string[] = [];
+      const balanced = meansList.length > 0 && meansList.every(m => m.n === meansList[0].n);
+      if (!balanced) {
+        dunnettNotes.push(
+          'تکرار تیمارها مساوی نیست؛ مقدار بحرانی دانت بر پایهٔ حالت متعادل (ρ = ۰٫۵) محاسبه شده و خطای استاندارد هر جفت با √(MSE(1/nᵢ+1/n₀)) اصلاح شده است. نتیجه «تقریبی» است و برای گزارش نهایی توصیه می‌شود تکرارها متعادل شوند.'
+        );
+      }
+      const controlNamed = /شاهد|control|check/i.test(control.name);
+      if (!controlNamed) {
+        dunnettNotes.push(
+          `ستون تیمار نامی شبیه «شاهد/control/check» نداشت؛ اولین تیمار به ترتیب ورود داده («${control.name}») به‌عنوان شاهد در نظر گرفته شد. اگر شاهد شما تیمار دیگری است، نام آن را به «شاهد» تغییر دهید.`
+        );
+      }
 
       const dunnettGroups: MeanGroup[] = meansList.map(m => {
         const diff = Math.round((m.mean - control.mean) * 1e4) / 1e4;
@@ -1563,10 +1596,12 @@ export class StatsEngine {
         dfE,
         criticalValue: Math.round(baseCritVal * 1e4) / 1e4,
         controlName: control.name,
+        notes: dunnettNotes.length ? dunnettNotes : undefined,
       };
     }
 
-    const groups = StatsEngine._assignLetters(meansList, mse, dfE, r, method, k);
+    const letterNotes: string[] = [];
+    const groups = StatsEngine._assignLetters(meansList, mse, dfE, r, method, k, letterNotes);
 
     // تشکیل جدول LSR دانکن یا SNK بر اساس بخش ۳-۷ کتاب پیغمبری (ص ۳۸ و ۴۱)
     const lsrTable: Record<number, number> = {};
@@ -1591,6 +1626,7 @@ export class StatsEngine {
       dfE,
       criticalValue: singleCrit ? Math.round(singleCrit * 1e4) / 1e4 : undefined,
       lsrTable: Object.keys(lsrTable).length ? lsrTable : undefined,
+      notes: letterNotes.length ? letterNotes : undefined,
     };
   }
 
@@ -1598,6 +1634,7 @@ export class StatsEngine {
     means: { name: string; mean: number; n: number }[],
     mse: number, dfE: number, r: number,
     method: ComparisonMethod, k: number,
+    notes?: string[],
   ): MeanGroup[] {
     const n = means.length;
     if (n === 1) return [{ name: means[0].name, mean: means[0].mean, letter: 'a', repCount: means[0].n }];
@@ -1616,9 +1653,11 @@ export class StatsEngine {
       }
     }
 
+    const CLIQUE_LIMIT = 60;
+    let cliqueLimitHit = false;
     const cliques: number[][] = [];
     const expand = (R: number[], P: number[], X: number[]): void => {
-      if (cliques.length > 60) return;
+      if (cliques.length > CLIQUE_LIMIT) { cliqueLimitHit = true; return; }
       if (P.length === 0 && X.length === 0) { cliques.push([...R]); return; }
       let pivot = -1, best = -1;
       for (const u of [...P, ...X]) {
@@ -1635,6 +1674,12 @@ export class StatsEngine {
       }
     };
     expand([], means.map((_, i) => i), []);
+
+    if (cliqueLimitHit && notes) {
+      notes.push(
+        `تعداد گروه‌های هم‌پوشان میانگین‌ها از سقف محاسباتی (${CLIQUE_LIMIT}) فراتر رفت؛ حروف گروه‌بندی ممکن است ناقص باشد. برای نتیجهٔ دقیق، تعداد تیمارها را کمتر کنید یا از آزمون LSD/دانت استفاده نمایید.`
+      );
+    }
 
     const seen = new Set<string>();
     const cols: number[][] = [];
@@ -1824,7 +1869,7 @@ export class StatsEngine {
 
     // شبیه‌سازی دقیق خروجی استاندارد ترمینال SAS (The SAS System)
     // در Split-Plot خطای باقیمانده PROC GLM برابر خطای ب (آخرین ردیف خطا) است و خطای الف جزء مدل می‌آید
-    const errRows = anova?.sources.filter(s => s.source.includes('خطا') || s.source.toLowerCase().includes('error')) ?? [];
+    const errRows = anova?.sources.filter(s => isErrorSource(s.source)) ?? [];
     const errSrc = errRows.length > 0 ? errRows[errRows.length - 1] : undefined;
     const totSrc = anova?.sources.find(s => s.source.includes('کل') || s.source.includes('Total'));
     const modelDf = Math.max(1, (totSrc?.df ?? 8) - (errSrc?.df ?? 4));
@@ -2074,7 +2119,7 @@ Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc
   ): InteractionSlice[] {
     // یافتن خطای مناسب (در کرت‌های خردشده خطای ب و در فاکتوریل خطای آزمایشی)
     const errSources = anovaResult.sources.filter(
-      s => s.source.includes('خطا') || s.source.toLowerCase().includes('error')
+      s => isErrorSource(s.source)
     );
     const errSrc = errSources[errSources.length - 1];
     if (!errSrc || errSrc.df <= 0 || errSrc.ms <= 0) return [];

@@ -13,7 +13,18 @@ interface Props {
   onStartAnalysis: (data: DataRow[]) => void | Promise<void>;
 }
 
-function parseCsvClient(text: string): string[][] {
+function detectDelimiter(text: string): string {
+  const firstLine = text.replace(/^\uFEFF/, '').split(/\r?\n/).find(l => l.trim() !== '') ?? '';
+  const candidates = [',', ';', '\t'];
+  let best = ',', bestCount = -1;
+  for (const d of candidates) {
+    const count = firstLine.split(d).length - 1;
+    if (count > bestCount) { bestCount = count; best = d; }
+  }
+  return best;
+}
+
+function parseCsvClient(text: string, delimiter = ','): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], field = '', inQuotes = false;
   const src = text.replace(/^\uFEFF/, '');
@@ -25,7 +36,7 @@ function parseCsvClient(text: string): string[][] {
       continue;
     }
     if (ch === '"') { inQuotes = true; continue; }
-    if (ch === ',') { row.push(field); field = ''; continue; }
+    if (ch === delimiter) { row.push(field); field = ''; continue; }
     if (ch === '\r') continue;
     if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; continue; }
     field += ch;
@@ -34,9 +45,10 @@ function parseCsvClient(text: string): string[][] {
   return rows.filter(r => r.some(c => c.trim() !== ''));
 }
 
-function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
-  const table = parseCsvClient(text);
-  if (table.length < 2) throw new Error('فایل CSV خالی است');
+function rowsFromCsv(text: string, config: ExperimentalConfig): { rows: DataRow[]; warnings: string[] } {
+  const delimiter = detectDelimiter(text);
+  const table = parseCsvClient(text, delimiter);
+  if (table.length < 2) throw new Error('فایل CSV خالی است یا سطر داده ندارد (حداقل یک سطر عنوان و یک سطر داده لازم است).');
   const headers = table[0].map(h => h.trim());
   const lower = headers.map(h => h.toLowerCase());
   const idx = (k: string) => lower.indexOf(k);
@@ -47,16 +59,54 @@ function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
     .replace(/٫/g, '.');
   const num = (cols: string[], k: string) => { const v = parseInt(normalizeDigits(at(cols, k)), 10); return isNaN(v) ? undefined : v; };
 
-  return table.slice(1).map((cols, i) => {
+  const warnings: string[] = [];
+
+  // ستون «treatment» ضروری است؛ ساختن نام مصنوعی T1..Tn داده را بی‌صدا خراب می‌کند.
+  if (idx('treatment') < 0) {
+    throw new Error(
+      `ستون ضروری «treatment» در فایل یافت نشد. ستون‌های موجود: ${headers.join(', ') || '—'}. سطر عنوان باید شامل treatment (و در صورت وجود تکرار، rep) باشد.`
+    );
+  }
+
+  const missingTraits = config.traits.filter(t => lower.indexOf(t.toLowerCase()) < 0);
+  if (missingTraits.length) {
+    warnings.push(`ستون این صفت‌ها در فایل نبود و خالی در نظر گرفته شد: ${missingTraits.join(', ')}`);
+  }
+
+  if (idx('rep') < 0) {
+    warnings.push('ستون «rep» وجود نداشت؛ تکرارها به ترتیب ردیف‌ها درون هر تیمار شماره‌گذاری شدند (مناسب طرح کاملاً تصادفی). برای طرح بلوکی حتماً ستون rep را وارد کنید.');
+  }
+
+  // شماره‌گذاری ترتیبی تکرار درون هر تیمار — همسان با پارسر سمت سرور (routes/analysis.ts)
+  const repCounter = new Map<string, number>();
+
+  const emptyTreatmentRows: number[] = [];
+  const invalidRepRows: number[] = [];
+
+  const rows: DataRow[] = table.slice(1).map((cols, i) => {
     const values: Record<string, string> = {};
     config.traits.forEach(t => {
       const k = lower.indexOf(t.toLowerCase());
       values[t] = k >= 0 ? normalizeDigits((cols[k] ?? '').trim()) : '';
     });
+    const treatment = at(cols, 'treatment');
+    if (!treatment) emptyTreatmentRows.push(i + 2);
+    const repRaw = normalizeDigits(at(cols, 'rep'));
+    let repVal: number | undefined;
+    if (idx('rep') >= 0 && repRaw !== '') {
+      if (/^[+-]?\d+$/.test(repRaw)) repVal = parseInt(repRaw, 10);
+      else invalidRepRows.push(i + 2);
+    }
+    if (repVal === undefined) {
+      // همسان با سرور: شماره‌گذاری ترتیبی تکرار درون هر تیمار
+      const next = (repCounter.get(treatment) ?? 0) + 1;
+      repCounter.set(treatment, next);
+      repVal = next;
+    }
     return {
       id: `csv_${i}`,
-      rep: num(cols, 'rep') ?? 1,
-      treatment: at(cols, 'treatment') || `T${i + 1}`,
+      rep: repVal,
+      treatment,
       sample: num(cols, 'sample') ?? num(cols, 'obs') ?? num(cols, 'subsample'),
       row: num(cols, 'row'),
       col: num(cols, 'col'),
@@ -65,6 +115,17 @@ function rowsFromCsv(text: string, config: ExperimentalConfig): DataRow[] {
       values,
     };
   });
+
+  if (emptyTreatmentRows.length) {
+    throw new Error(
+      `مقدار ستون «treatment» در ${emptyTreatmentRows.length} سطر خالی است (سطرهای ${emptyTreatmentRows.slice(0, 10).join(', ')}${emptyTreatmentRows.length > 10 ? ' و ...' : ''}). نام تیمار برای تحلیل ضروری است.`
+    );
+  }
+  if (invalidRepRows.length) {
+    warnings.push(`مقدار ستون «rep» در سطرهای ${invalidRepRows.slice(0, 10).join(', ')}${invalidRepRows.length > 10 ? ' و ...' : ''} عدد صحیح نبود و به‌جای آن شمارهٔ ترتیبی درون تیمار گذاشته شد؛ مقدار rep را بررسی کنید.`);
+  }
+
+  return { rows, warnings };
 }
 
 function generateRows(designType: DesignType, config: ExperimentalConfig): DataRow[] {
@@ -138,6 +199,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
   const [importing, setImporting] = useState(false);
   const [starting, setStarting] = useState(false);
   const [importError, setImportError] = useState('');
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [validationWarning, setValidationWarning] = useState<{
     type: 'empty' | 'partial';
     message: string;
@@ -170,17 +232,19 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
     setRows(mappedRows);
     setLoadedSample(sample);
     setValidationWarning(null);
+    setImportWarnings([]);
   };
 
   const updateCell = useCallback((id: string, trait: string, val: string) => {
     setRows(prev => prev.map(r => r.id === id ? { ...r, values: { ...r.values, [trait]: val } } : r));
     setValidationWarning(null);
+    setImportWarnings([]);
   }, []);
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImporting(true); setImportError('');
+    setImporting(true); setImportError(''); setImportWarnings([]);
     try {
       if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
         setImportError('فایل Excel مستقیماً قابل import نیست؛ در اکسل «Save as → CSV UTF-8» را انتخاب کنید یا داده را در جدول زیر وارد کنید.');
@@ -188,6 +252,7 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
       }
       const text = await file.text();
       let imported: DataRow[];
+      let warnings: string[] = [];
       try {
         const result = await parseCSV(text, config.traits);
         imported = result.rows.map((r: any, i: number) => ({
@@ -195,11 +260,15 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
           id: `imported_${i}`,
           values: Object.fromEntries(config.traits.map(t => [t, r.values?.[t] ?? r.values?.[t.toLowerCase()] ?? ''])),
         }));
+        if (Array.isArray((result as any).warnings)) warnings = (result as any).warnings.map(String);
       } catch {
-        imported = rowsFromCsv(text, config);
+        const fallback = rowsFromCsv(text, config);
+        imported = fallback.rows;
+        warnings = fallback.warnings;
       }
       if (!imported.length) throw new Error('هیچ ردیفی خوانده نشد');
       setRows(imported);
+      setImportWarnings(warnings);
       setLoadedSample(null);
     } catch (err: any) {
       setImportError('خطا در خواندن فایل: ' + (err?.message ?? 'نامشخص'));
@@ -342,6 +411,13 @@ export const DataTable: React.FC<Props> = ({ designType, config, onBack, onConfi
       {importError && (
         <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl text-sm text-red-700 dark:text-red-300">
           ⚠️ {importError}
+        </div>
+      )}
+      {!!importWarnings.length && (
+        <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-sm text-amber-800 dark:text-amber-200 space-y-1">
+          {importWarnings.map((msg, idx) => (
+            <div key={idx}>⚠️ {msg}</div>
+          ))}
         </div>
       )}
 

@@ -12,6 +12,7 @@ import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
 import analysisRouter from './routes/analysis.js';
 import exportRouter from './routes/export.js';
+import { recordAnalysis } from './store/db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -114,6 +115,17 @@ app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/analysis', analysisRouter);
 app.use('/api/export', exportRouter);
+
+// ── شمارندهٔ تحلیل (بدون توکن و بدون اطلاعات کاربر) ──────────
+app.post('/api/stats/analysis', (_req, res) => {
+  try {
+    const totalAnalyses = recordAnalysis();
+    res.json({ success: true, data: { totalAnalyses } });
+  } catch (err: any) {
+    console.error('[stats] recordAnalysis failed:', err);
+    res.status(500).json({ success: false, error: 'ثبت تحلیل انجام نشد.' });
+  }
+});
 
 // ── Health Check ─────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

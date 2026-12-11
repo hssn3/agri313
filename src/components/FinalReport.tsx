@@ -2,23 +2,19 @@ import React, { useMemo } from 'react';
 import { AnalysisResult, DesignType, ExperimentalConfig } from '../types';
 import { generateFullReport } from '../engine/interpreter';
 import { exportToExcel } from '../services/analysisService';
-import { consumeActionToken } from '../services/authStore';
+
 import { DESIGNS } from '../constants';
 
 interface Props {
   designType: DesignType;
   config: ExperimentalConfig;
   result: AnalysisResult;
-  onRequireAuth?: (message: string) => void;
-  onUserUpdated?: (user: any) => void;
 }
 
 export const FinalReport: React.FC<Props> = ({
   designType,
   config,
   result,
-  onRequireAuth,
-  onUserUpdated,
 }) => {
   const designInfo = DESIGNS.find(d => d.id === designType);
 
@@ -44,16 +40,6 @@ export const FinalReport: React.FC<Props> = ({
 
   const handleExcelExport = async () => {
     try {
-      const check = await consumeActionToken('excel');
-      if (!check.allowed) {
-        if (onRequireAuth) {
-          onRequireAuth(check.error || 'برای دانلود گزارش اکسل، ابتدا وارد حساب خود شوید یا توکن شارژ کنید.');
-        } else {
-          alert(check.error || 'موجودی توکن کافی نیست.');
-        }
-        return;
-      }
-      if (check.user) onUserUpdated?.(check.user);
       await exportToExcel(result, config, designInfo?.title || designType);
     } catch {
       alert('خطا در خروجی Excel. لطفاً دوباره تلاش کنید.');

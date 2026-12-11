@@ -192,9 +192,9 @@ test('خروجی اکسل جامع از نتیجهٔ تحلیل (شامل ANOVA�
   assert.ok(hasAnovaSig, 'شیت ANOVA باید منابع تغییرات واقعی را داشته باشد');
 });
 
-test('مدیریت کاربران (حالت دسترسی آزاد): حذف بدون شناسه 400 JSON و دریافت آمار 200', async () => {
+test('مدیریت کاربران حذف شده: مسیر /api/admin/users با 410 JSON پاسخ می‌دهد و آمار 200 است', async () => {
   const delRes = await fetch(`${BASE}/api/admin/users`, { method: 'DELETE' });
-  assert.equal(delRes.status, 400);
+  assert.equal(delRes.status, 410);
   const delJson = await delRes.json();
   assert.equal(delJson.success, false);
 
@@ -203,6 +203,41 @@ test('مدیریت کاربران (حالت دسترسی آزاد): حذف بد�
   const statsJson = await statsRes.json();
   assert.equal(statsJson.success, true);
   assert.equal(statsJson.data.accessMode, 'open');
+});
+
+test('شمارندهٔ تحلیل‌ها مستقل از توکن افزایش می‌یابد', async () => {
+  const beforeRes = await fetch(`${BASE}/api/admin/stats`);
+  const beforeJson = await beforeRes.json();
+  const before = beforeJson.data.totalAnalyses;
+
+  const recordRes = await post('/api/stats/analysis', {});
+  const recordJson = await recordRes.json();
+  assert.equal(recordRes.status, 200);
+  assert.equal(recordJson.data.totalAnalyses, before + 1);
+
+  const afterRes = await fetch(`${BASE}/api/admin/stats`);
+  const afterJson = await afterRes.json();
+  assert.equal(afterJson.data.totalAnalyses, before + 1);
+});
+
+test('تنظیمات دسترسی را روی open ثابت نگه می‌دارد و مقادیر توکن را صفر گزارش می‌کند', async () => {
+  const r = await patch('/api/admin/settings', {
+    accessMode: 'token',
+    trialTokens: 999999,
+    tokenCostAnalysis: 10,
+    tokenCostExcel: 10,
+    supportContact: 'آزمایش',
+  });
+  assert.equal(r.status, 200);
+  const updated = await r.json();
+  assert.equal(updated.data.accessMode, 'open');
+
+  const statsRes = await fetch(`${BASE}/api/admin/stats`);
+  const stats = await statsRes.json();
+  assert.equal(stats.data.accessMode, 'open');
+  assert.equal(stats.data.trialTokens, 0);
+  assert.equal(stats.data.tokenCostAnalysis, 0);
+  assert.equal(stats.data.tokenCostExcel, 0);
 });
 
 test('مسیر ناشناختهٔ API باید 404 JSON بدهد نه HTML', async () => {
@@ -218,7 +253,20 @@ test('CORS: با credentials نباید * برگردد', async () => {
   assert.ok(!(acao === '*' && acac === 'true'));
 });
 
-test('چرخه کامل سیستم دسترسی آزاد و حالت تجاری توکن دانشجویی (ثبت‌نام، کسر توکن، کد لایسنس و شارژ)', async () => {
+test('سیستم توکن حذف شده: ثبت‌نام، ورود، رهایی و مصرف توکن غیرفعال‌اند و توکنی کسر نمی‌شود', async () => {
+  const reg = await post('/api/auth/register', { name: 'تست', email: 'test@example.com' });
+  assert.equal(reg.status, 410);
+  const login = await post('/api/auth/login', { email: 'test@example.com' });
+  assert.equal(login.status, 410);
+  const redeem = await post('/api/auth/redeem', { code: 'AGRI-TEST' });
+  assert.equal(redeem.status, 410);
+  const consume = await post('/api/auth/consume', { action: 'analysis' });
+  assert.equal(consume.status, 200);
+  const j = await consume.json();
+  assert.equal(j.data.consumed, 0);
+});
+
+test.skip('[حذف‌شده در مرحله ۱] چرخه قدیمی سیستم توکن دانشجویی (ثبت‌نام، کسر توکن، کد لایسنس و شارژ)', async () => {
   // ۰) در حالت پیش‌فرض (open)، مصرف تحلیل بدون ورود مجاز است
   const openConsume = await post('/api/auth/consume', { action: 'analysis' });
   assert.equal(openConsume.status, 200);

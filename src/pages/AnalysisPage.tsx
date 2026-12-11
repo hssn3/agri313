@@ -19,8 +19,6 @@ interface Props {
   designType: DesignType;
   onBack: () => void;
   onAnalysisDone?: (result: AnalysisResult, data: DataRow[]) => void;
-  onRequireAuth?: (message: string) => void;
-  onUserUpdated?: (user: any) => void;
 }
 
 type Tab = 'descriptive' | 'anova' | 'comparison' | 'contrasts' | 'software' | 'charts' | 'tutor' | 'report';
@@ -50,8 +48,6 @@ export const AnalysisPage: React.FC<Props> = ({
   designType,
   onBack,
   onAnalysisDone,
-  onRequireAuth,
-  onUserUpdated,
 }) => {
   const { showBookRef } = useBookRef();
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -276,8 +272,6 @@ export const AnalysisPage: React.FC<Props> = ({
             designType={designType}
             config={config}
             result={result}
-            onRequireAuth={onRequireAuth}
-            onUserUpdated={onUserUpdated}
           />
         )}
         {activeTab !== 'descriptive' && !hasAnovaResults && (

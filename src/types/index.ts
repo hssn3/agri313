@@ -68,6 +68,8 @@ export interface TraitStats {
   swW: number;
   swPValue: number;
   isNormal: boolean;
+  normalityBasis?: 'raw' | 'residuals';
+  normalityNote?: string;
 }
 
 export interface AnovaSource {
@@ -161,7 +163,7 @@ export interface BartlettResult {
   pooledVariance: number;
   isHomogeneous: boolean;
   significance: 'ns' | '*' | '**';
-  basis: 'within-treatment' | 'block-adjusted' | 'unit-means' | 'direct-variances';
+  basis: 'within-treatment' | 'block-adjusted' | 'unit-means' | 'direct-variances' | 'residuals' | 'residuals-approx';
   groups: BartlettGroupVariance[];
   note: string;
   hasZeroVariance?: boolean;
@@ -207,6 +209,8 @@ export interface PostHocResult {
   criticalValue?: number;
   lsrTable?: Record<number, number>; // مقادیر بحرانی دانکن (LSR) در دامنه‌های مختلف
   controlName?: string;
+  /** هشدارها و توضیحات روش‌شناختی (مثلاً تقریبی‌بودن Dunnett در تکرار نامساوی یا قطع شدن گروه‌بندی حروف) */
+  notes?: string[];
 }
 
 export interface OrthogonalContrast {
