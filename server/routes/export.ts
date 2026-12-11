@@ -223,11 +223,56 @@ router.post('/excel', async (req: Request, res: Response) => {
       }
     }
 
+    // ── Sheet 6: خروجی SAS 9.4 (.lst) ──────────────────────
+    if (analysisResult.softwareCode?.sasOutput) {
+      const wsSas = wb.addWorksheet('خروجی SAS 9.4');
+      wsSas.views = [{ rightToLeft: false }];
+      wsSas.columns = [{ header: 'The SAS System — Listing Output (.lst)', key: 'line', width: 105 }];
+      styleHeader(wsSas);
+      String(analysisResult.softwareCode.sasOutput)
+        .split(/\r?\n/)
+        .forEach((line: string) => {
+          const r = wsSas.addRow({ line });
+          r.font = { name: 'Courier New', size: 10 };
+        });
+    }
+
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="smartagri-results.xlsx"');
     await wb.xlsx.write(res);
   } catch (err: any) {
     console.error('Excel export error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/export/sas
+ * Body: { format: 'lst' | 'html' | 'sas', content: string, filename?: string }
+ * Returns: downloadable SAS 9.4 output (.lst / ODS .html / .sas program)
+ */
+router.post('/sas', (req: Request, res: Response) => {
+  try {
+    const { format, content, filename } = req.body || {};
+    const fmt = String(format || 'lst').toLowerCase();
+    if (!['lst', 'html', 'sas'].includes(fmt)) {
+      res.status(400).json({ success: false, error: 'فرمت مجاز نیست (فقط lst، html یا sas).' });
+      return;
+    }
+    if (typeof content !== 'string' || !content.trim()) {
+      res.status(400).json({ success: false, error: 'محتوای خروجی SAS خالی است.' });
+      return;
+    }
+    const safeBase = String(filename || `smartagri-sas94-output`)
+      .replace(/[^A-Za-z0-9_\-.]/g, '_')
+      .replace(/\.+(lst|html|sas)$/i, '')
+      .slice(0, 64) || 'smartagri-sas94-output';
+    const contentType =
+      fmt === 'html' ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.${fmt}"`);
+    res.send(content);
+  } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
 });

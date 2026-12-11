@@ -38,6 +38,18 @@ export const FinalReport: React.FC<Props> = ({
 
   const handlePrint = () => window.print();
 
+  const handleDownloadSasOds = () => {
+    const html = result.softwareCode?.sasOdsHtml;
+    if (!html) return;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'smartagri_sas94_ods.html';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleExcelExport = async () => {
     try {
       await exportToExcel(result, config, designInfo?.title || designType);
@@ -61,7 +73,13 @@ export const FinalReport: React.FC<Props> = ({
               {config.researcherName && ` | محقق: ${config.researcherName}`}
             </p>
           </div>
-          <div className="flex gap-2 no-print print:hidden">
+          <div className="flex gap-2 flex-wrap no-print print:hidden">
+            {result.softwareCode?.sasOdsHtml && (
+              <button onClick={handleDownloadSasOds}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl font-bold text-sm transition-colors">
+                🖥️ خروجی SAS 9.4 (.html)
+              </button>
+            )}
             <button onClick={handleExcelExport}
               className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-colors">
               📊 دانلود Excel

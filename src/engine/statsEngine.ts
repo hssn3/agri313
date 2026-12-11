@@ -25,6 +25,7 @@ import {
   normalQuantile, tCritical, normalCDF,
 } from './distributions.js';
 import { DesignType } from '../types/index.js';
+import { buildSas94OutputPack, sanitizeSasIdent } from './sasOutputEngine.js';
 import type {
   DataRow, ExperimentalConfig,
   TraitStats, AnovaResult, AnovaSource,
@@ -1741,14 +1742,26 @@ export class StatsEngine {
     traits: string[],
     designType: DesignType,
     config: ExperimentalConfig,
-    anovaResults: Record<string, AnovaResult>
+    anovaResults: Record<string, AnovaResult>,
+    extras?: {
+      postHocResults?: Record<string, PostHocResult>;
+      bartlettResults?: Record<string, BartlettResult>;
+      traitStats?: Record<string, TraitStats>;
+      correlationMatrix?: CorrelationMatrix;
+      regressionResults?: RegressionResult[];
+      interactionSlices?: Record<string, InteractionSlice[]>;
+    },
   ): SoftwareCodePack {
-    const mainTrait = traits[0] || 'yield';
-    const safeTrait = mainTrait.replace(/[^A-Za-z0-9_]/g, '_') || 'yield';
+    const activeTraits = traits.length > 0 ? traits : ['yield'];
+    const mainTrait = activeTraits[0] || 'yield';
+    const safeTraits = activeTraits.map((t, i) => sanitizeSasIdent(t, `Trait_${i + 1}`));
+    const safeTrait = safeTraits[0] || 'yield';
+    const safeTraitsList = safeTraits.join(' ');
     const anova = anovaResults[mainTrait];
     const isFacCrd = designType === DesignType.FACTORIAL && config.factors?.baseDesign === 'CRD';
     const isSub = !!anova?.subsampling || (config.samplesPerUnit ?? 1) > 1;
 
+    let sasDatasetName = 'CRD_EXP';
     let sasDataStep = '';
     let sasModelStep = '';
     let rScript = '';
@@ -1766,30 +1779,31 @@ export class StatsEngine {
     };
 
     const datalines = data.slice(0, 60).map((d, idx) => {
-      const v = numOrDot(d.values[mainTrait]);
+      const vals = activeTraits.map(t => numOrDot(d.values[t])).join('  ');
       const safeTrt = String(d.treatment || 'T').trim().replace(/\s+/g, '_');
       const obsNum = d.sample ?? ((idx % Math.max(1, config.samplesPerUnit ?? 1)) + 1);
       if (designType === DesignType.CRD || designType === DesignType.RCBD) {
-        return isSub ? `  ${d.rep}  ${safeTrt}  ${obsNum}  ${v}` : `  ${d.rep}  ${safeTrt}  ${v}`;
+        return isSub ? `  ${d.rep}  ${safeTrt}  ${obsNum}  ${vals}` : `  ${d.rep}  ${safeTrt}  ${vals}`;
       } else if (designType === DesignType.LSD) {
-        return isSub ? `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${obsNum}  ${v}` : `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${v}`;
+        return isSub ? `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${obsNum}  ${vals}` : `  ${d.row ?? d.rep}  ${d.col ?? 1}  ${safeTrt}  ${vals}`;
       } else if (designType === DesignType.FACTORIAL) {
-        return `  ${d.rep}  ${d.factorA ?? 1}  ${d.factorB ?? 1}  ${v}`;
+        return `  ${d.rep}  ${d.factorA ?? 1}  ${d.factorB ?? 1}  ${vals}`;
       } else {
-        return `  ${d.rep}  ${d.factorA ?? d.mainPlot ?? 1}  ${d.factorB ?? d.subPlot ?? 1}  ${v}`;
+        return `  ${d.rep}  ${d.factorA ?? d.mainPlot ?? 1}  ${d.factorB ?? d.subPlot ?? 1}  ${vals}`;
       }
     }).join('\n');
 
     if (designType === DesignType.CRD) {
+      sasDatasetName = isSub ? 'CRD_SUB' : 'CRD_EXP';
       bookCitation = isSub
         ? 'بخش سوم، ص ۵۳ و ۴۷ کتاب دکتر پیغمبری (برنامه SAS برای CRD چندمشاهده‌ای)'
         : 'بخش سوم، ص ۵۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح کاملاً تصادفی)';
       sasDataStep = isSub
-        ? `DATA CRD_SUB;\n  INPUT rep trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
-        : `DATA CRD_EXP;\n  INPUT rep trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+        ? `DATA ${sasDatasetName};\n  INPUT rep trt $ obs ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`
+        : `DATA ${sasDatasetName};\n  INPUT rep trt $ ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`;
       sasModelStep = isSub
-        ? `PROC GLM DATA=CRD_SUB;\n  CLASS rep trt obs;\n  MODEL ${safeTrait} = trt rep(trt);\n  TEST H=trt E=rep(trt);\n  MEANS trt / DUNCAN TUKEY LSD E=rep(trt) LINES;\nRUN;\nQUIT;`
-        : `PROC GLM DATA=CRD_EXP;\n  CLASS trt;\n  MODEL ${safeTrait} = trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
+        ? `PROC GLM DATA=${sasDatasetName};\n  CLASS rep trt obs;\n  MODEL ${safeTraitsList} = trt rep(trt);\n  TEST H=trt E=rep(trt);\n  MEANS trt / DUNCAN TUKEY LSD E=rep(trt) LINES;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=${sasDatasetName};\n  CLASS trt;\n  MODEL ${safeTraitsList} = trt;\n  MEANS trt / HOVTEST=BARTLETT DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
       rScript = isSub
         ? `# تحلیل طرح کاملاً تصادفی چندمشاهده‌ای (CRD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ trt + Error(trt:rep), data = data)\nsummary(model)\n# آزمون بارتلت روی میانگین واحدهای آزمایشی\nunit_means <- aggregate(${safeTrait} ~ trt + rep, data = data, FUN = mean)\nbartlett.test(${safeTrait} ~ trt, data = unit_means)`
         : `# تحلیل طرح کاملاً تصادفی (CRD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = c(${data.map(d => d.rep).join(',')}),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\n# آزمون همگنی واریانس بارتلت\nbartlett.test(${safeTrait} ~ trt, data = data)\n\nmodel <- aov(${safeTrait} ~ trt, data = data)\nsummary(model)\ncv.model(model)\n\n# آزمون مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
@@ -1799,15 +1813,16 @@ export class StatsEngine {
       mstatCode = `FUNCTION: FACTOR (CRD${isSub ? ' SUBSAMPLING' : ''})\nVARIABLES: TRT (1-${config.treatments}), ${safeTrait}\nCOMMAND: RANGE (DUNCAN, ALPHA=0.05)`;
 
     } else if (designType === DesignType.RCBD) {
+      sasDatasetName = isSub ? 'BLOCKOBS' : 'BLOCK_EXP';
       bookCitation = isSub
         ? 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS BLOCKOBS برای RCBD چندمشاهده‌ای)'
         : 'بخش چهارم، ص ۱۰۵ کتاب دکتر پیغمبری (برنامه SAS برای طرح بلوک‌های کامل تصادفی)';
       sasDataStep = isSub
-        ? `DATA BLOCKOBS;\n  INPUT block trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
-        : `DATA BLOCK_EXP;\n  INPUT block trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+        ? `DATA ${sasDatasetName};\n  INPUT block trt $ obs ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`
+        : `DATA ${sasDatasetName};\n  INPUT block trt $ ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`;
       sasModelStep = isSub
-        ? `PROC GLM DATA=BLOCKOBS;\n  CLASS block trt obs;\n  MODEL ${safeTrait} = block trt block*trt;\n  TEST H=block trt E=block*trt;\n  MEANS trt / DUNCAN TUKEY LSD E=block*trt LINES;\nRUN;\nQUIT;`
-        : `PROC GLM DATA=BLOCK_EXP;\n  CLASS block trt;\n  MODEL ${safeTrait} = block trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
+        ? `PROC GLM DATA=${sasDatasetName};\n  CLASS block trt obs;\n  MODEL ${safeTraitsList} = block trt block*trt;\n  TEST H=block trt E=block*trt;\n  MEANS trt / DUNCAN TUKEY LSD E=block*trt LINES;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=${sasDatasetName};\n  CLASS block trt;\n  MODEL ${safeTraitsList} = block trt;\n  MEANS trt / DUNCAN TUKEY LSD LINES;\nRUN;\nQUIT;`;
       rScript = isSub
         ? `# تحلیل طرح بلوک‌های کامل تصادفی چندمشاهده‌ای (RCBD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt + Error(block:trt), data = data)\nsummary(model)`
         : `# تحلیل طرح بلوک‌های کامل تصادفی (RCBD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ block + trt, data = data)\nsummary(model)\ncv.model(model)\n\n# مقایسه میانگین دانکن و توکی\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)\nHSD.test(model, "trt", alpha = 0.05, console = TRUE)`;
@@ -1817,15 +1832,16 @@ export class StatsEngine {
       mstatCode = `FUNCTION: RCBD${isSub ? ' SUBSAMPLING' : ''}\nVARIABLES: BLOCK, TRT, ${safeTrait}\nCOMMAND: RANGE (DUNCAN, 5PCT)`;
 
     } else if (designType === DesignType.LSD) {
+      sasDatasetName = isSub ? 'SQUAROBS' : 'LATIN_SQUARE';
       bookCitation = isSub
         ? 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS SQUAROBS برای مربع لاتین چندمشاهده‌ای)'
         : 'بخش پنجم، ص ۱۴۳ کتاب دکتر پیغمبری (برنامه SAS برای طرح مربع لاتین)';
       sasDataStep = isSub
-        ? `DATA SQUAROBS;\n  INPUT row col trt $ obs ${safeTrait};\n  DATALINES;\n${datalines}\n;`
-        : `DATA LATIN_SQUARE;\n  INPUT row col trt $ ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+        ? `DATA ${sasDatasetName};\n  INPUT row col trt $ obs ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`
+        : `DATA ${sasDatasetName};\n  INPUT row col trt $ ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`;
       sasModelStep = isSub
-        ? `PROC GLM DATA=SQUAROBS;\n  CLASS row col trt obs;\n  MODEL ${safeTrait} = row col trt row*col;\n  TEST H=row col trt E=row*col;\n  MEANS trt / DUNCAN TUKEY E=row*col LINES;\nRUN;\nQUIT;`
-        : `PROC GLM DATA=LATIN_SQUARE;\n  CLASS row col trt;\n  MODEL ${safeTrait} = row col trt;\n  MEANS trt / DUNCAN TUKEY LINES;\nRUN;\nQUIT;`;
+        ? `PROC GLM DATA=${sasDatasetName};\n  CLASS row col trt obs;\n  MODEL ${safeTraitsList} = row col trt row*col;\n  TEST H=row col trt E=row*col;\n  MEANS trt / DUNCAN TUKEY E=row*col LINES;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=${sasDatasetName};\n  CLASS row col trt;\n  MODEL ${safeTraitsList} = row col trt;\n  MEANS trt / DUNCAN TUKEY LINES;\nRUN;\nQUIT;`;
       rScript = isSub
         ? `# تحلیل طرح مربع لاتین چندمشاهده‌ای (LSD Subsampling) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  obs = factor(c(${data.map((d, i) => d.sample ?? ((i % Math.max(1, config.samplesPerUnit ?? 1)) + 1)).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt + Error(row:col), data = data)\nsummary(model)`
         : `# تحلیل طرح مربع لاتین (LSD) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  row = factor(c(${data.map(d => d.row ?? d.rep).join(',')})),\n  col = factor(c(${data.map(d => d.col ?? 1).join(',')})),\n  trt = factor(c(${data.map(d => `"${d.treatment}"`).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ row + col + trt, data = data)\nsummary(model)\ncv.model(model)\nduncan.test(model, "trt", alpha = 0.05, console = TRUE)`;
@@ -1835,13 +1851,14 @@ export class StatsEngine {
       mstatCode = `FUNCTION: LATIN SQUARE${isSub ? ' SUBSAMPLING' : ''}\nVARIABLES: ROW, COL, TRT, ${safeTrait}\nRUN`;
 
     } else if (designType === DesignType.FACTORIAL) {
+      sasDatasetName = 'FACTORIAL_EXP';
       bookCitation = isFacCrd
         ? 'بخش هشتم، ص ۲۰۹ کتاب دکتر پیغمبری (برنامه SAS برای فاکتوریل در قالب CRD)'
         : 'بخش هشتم، ص ۲۳۱ کتاب دکتر پیغمبری (برنامه SAS برای آزمایش فاکتوریل در قالب RCBD)';
-      sasDataStep = `DATA FACTORIAL_EXP;\n  INPUT rep factorA factorB ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
+      sasDataStep = `DATA ${sasDatasetName};\n  INPUT rep factorA factorB ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`;
       sasModelStep = isFacCrd
-        ? `PROC GLM DATA=FACTORIAL_EXP;\n  CLASS factorA factorB;\n  MODEL ${safeTrait} = factorA factorB factorA*factorB;\n  MEANS factorA factorB factorA*factorB / DUNCAN LINES;\nRUN;\nQUIT;`
-        : `PROC GLM DATA=FACTORIAL_EXP;\n  CLASS rep factorA factorB;\n  MODEL ${safeTrait} = rep factorA factorB factorA*factorB;\n  MEANS factorA factorB factorA*factorB / DUNCAN LINES;\nRUN;\nQUIT;`;
+        ? `PROC GLM DATA=${sasDatasetName};\n  CLASS factorA factorB;\n  MODEL ${safeTraitsList} = factorA factorB factorA*factorB;\n  MEANS factorA factorB factorA*factorB / DUNCAN LINES;\n  LSMEANS factorA*factorB / SLICE=factorA SLICE=factorB;\nRUN;\nQUIT;`
+        : `PROC GLM DATA=${sasDatasetName};\n  CLASS rep factorA factorB;\n  MODEL ${safeTraitsList} = rep factorA factorB factorA*factorB;\n  MEANS factorA factorB factorA*factorB / DUNCAN LINES;\n  LSMEANS factorA*factorB / SLICE=factorA SLICE=factorB;\nRUN;\nQUIT;`;
       rScript = `# تحلیل آزمایش فاکتوریل (${isFacCrd ? 'پایه CRD' : 'پایه RCBD'}) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  rep = factor(c(${data.map(d => d.rep).join(',')})),\n  factorA = factor(c(${data.map(d => d.factorA ?? 1).join(',')})),\n  factorB = factor(c(${data.map(d => d.factorB ?? 1).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- aov(${safeTrait} ~ ${isFacCrd ? 'factorA * factorB' : 'rep + factorA * factorB'}, data = data)\nsummary(model)\ncv.model(model)\nduncan.test(model, c("factorA", "factorB"), alpha = 0.05, console = TRUE)`;
       spssSyntax = isFacCrd
         ? `GLM ${safeTrait} BY factorA factorB\n  /DESIGN = factorA factorB factorA*factorB.`
@@ -1850,12 +1867,32 @@ export class StatsEngine {
 
     } else {
       // Split Plot
+      sasDatasetName = 'SPLIT_PLOT';
       bookCitation = 'بخش یازدهم، ص ۳۲۶ کتاب دکتر پیغمبری (برنامه SAS برای طرح کرت‌های خردشده Split-Plot)';
-      sasDataStep = `DATA SPLIT_PLOT;\n  INPUT block mainPlot subPlot ${safeTrait};\n  DATALINES;\n${datalines}\n;`;
-      sasModelStep = `PROC GLM DATA=SPLIT_PLOT;\n  CLASS block mainPlot subPlot;\n  MODEL ${safeTrait} = block mainPlot block*mainPlot subPlot mainPlot*subPlot;\n  TEST H=block mainPlot E=block*mainPlot;\n  MEANS mainPlot / DUNCAN E=block*mainPlot;\n  MEANS subPlot mainPlot*subPlot / DUNCAN;\nRUN;\nQUIT;`;
+      sasDataStep = `DATA ${sasDatasetName};\n  INPUT block mainPlot subPlot ${safeTraitsList};\n  DATALINES;\n${datalines}\n;`;
+      sasModelStep = `PROC GLM DATA=${sasDatasetName};\n  CLASS block mainPlot subPlot;\n  MODEL ${safeTraitsList} = block mainPlot block*mainPlot subPlot mainPlot*subPlot;\n  TEST H=block mainPlot E=block*mainPlot;\n  MEANS mainPlot / DUNCAN E=block*mainPlot LINES;\n  MEANS subPlot mainPlot*subPlot / DUNCAN LINES;\n  LSMEANS mainPlot*subPlot / SLICE=mainPlot;\nRUN;\nQUIT;`;
       rScript = `# تحلیل طرح کرت‌های خردشده (Split-Plot) در زبان R\nlibrary(agricolae)\n\ndata <- data.frame(\n  block = factor(c(${data.map(d => d.rep).join(',')})),\n  mainPlot = factor(c(${data.map(d => d.factorA ?? d.mainPlot ?? 1).join(',')})),\n  subPlot = factor(c(${data.map(d => d.factorB ?? d.subPlot ?? 1).join(',')})),\n  ${safeTrait} = c(${data.map(d => numOrNA(d.values[mainTrait])).join(',')})\n)\n\nmodel <- with(data, sp.plot(block, mainPlot, subPlot, ${safeTrait}))\n# یا با aov استاندارد:\naov_sp <- aov(${safeTrait} ~ block + mainPlot * subPlot + Error(block:mainPlot), data = data)\nsummary(aov_sp)`;
       spssSyntax = `GLM ${safeTrait} BY block mainPlot subPlot\n  /DESIGN = block mainPlot block*mainPlot subPlot mainPlot*subPlot.`;
       mstatCode = `FUNCTION: SPLIT-PLOT\nMAIN: A (WITH BLOCK)\nSUB: B\nVARIABLE: ${safeTrait}`;
+    }
+
+    // افزودن رویه‌های تکمیلی SAS 9.4 (PROC UNIVARIATE, PROC CORR, PROC REG)
+    const sasExtraProcs: string[] = [
+      `/* آزمون نرمالیتی شاپیرو-ویلک و آمار توصیفی */\nPROC UNIVARIATE DATA=${sasDatasetName} NORMAL;\n  VAR ${safeTraitsList};\nRUN;`,
+    ];
+    if (safeTraits.length > 1) {
+      sasExtraProcs.push(
+        `/* ماتریس همبستگی پیرسون */\nPROC CORR DATA=${sasDatasetName} PEARSON;\n  VAR ${safeTraitsList};\nRUN;`,
+      );
+      const regModels: string[] = [];
+      for (let i = 0; i < safeTraits.length; i++) {
+        for (let j = i + 1; j < safeTraits.length; j++) {
+          regModels.push(`  MODEL ${safeTraits[j]} = ${safeTraits[i]};`);
+        }
+      }
+      sasExtraProcs.push(
+        `/* رگرسیون خطی ساده */\nPROC REG DATA=${sasDatasetName};\n${regModels.join('\n')}\nRUN;\nQUIT;`,
+      );
     }
 
     const bookPage =
@@ -1864,59 +1901,31 @@ export class StatsEngine {
       designType === DesignType.LSD ? 143 :
       designType === DesignType.FACTORIAL ? (isFacCrd ? 209 : 231) : 326;
 
-    const fullSas = `/* ========================================================================= */\n/* سامانه آماری SmartAgri — کد استاندارد SAS */\n/* مرجع: ${bookCitation} */\n/* ========================================================================= */\n\n${sasDataStep}\n\n${sasModelStep}`;
-    const cleanSas = `/* ========================================================================= */\n/* سامانه آماری SmartAgri — کد استاندارد SAS (PROC GLM) */\n/* ========================================================================= */\n\n${sasDataStep}\n\n${sasModelStep}`;
+    const sasExtraBlock = sasExtraProcs.join('\n\n');
+    const fullSas = `/* ========================================================================= */\n/* سامانه آماری SmartAgri — برنامه کامل SAS 9.4 */\n/* مرجع: ${bookCitation} */\n/* ========================================================================= */\n\n${sasDataStep}\n\n${sasModelStep}\n\n${sasExtraBlock}`;
+    const cleanSas = `/* ========================================================================= */\n/* سامانه آماری SmartAgri — برنامه کامل SAS 9.4 (PROC GLM / UNIVARIATE / CORR / REG) */\n/* ========================================================================= */\n\n${sasDataStep}\n\n${sasModelStep}\n\n${sasExtraBlock}`;
 
-    // شبیه‌سازی دقیق خروجی استاندارد ترمینال SAS (The SAS System)
-    // در Split-Plot خطای باقیمانده PROC GLM برابر خطای ب (آخرین ردیف خطا) است و خطای الف جزء مدل می‌آید
-    const errRows = anova?.sources.filter(s => isErrorSource(s.source)) ?? [];
-    const errSrc = errRows.length > 0 ? errRows[errRows.length - 1] : undefined;
-    const totSrc = anova?.sources.find(s => s.source.includes('کل') || s.source.includes('Total'));
-    const modelDf = Math.max(1, (totSrc?.df ?? 8) - (errSrc?.df ?? 4));
-    const modelSs = Math.max(0, (totSrc?.ss ?? 3) - (errSrc?.ss ?? 0.2));
-    const modelMs = modelSs / modelDf;
-    const modelF = (errSrc && errSrc.ms > 0) ? modelMs / errSrc.ms : 0;
-    const modelP = (errSrc && errSrc.df > 0 && modelF > 0) ? fPValue(modelF, modelDf, errSrc.df) : 1;
-    const modelPStr = modelP < 0.0001 ? '<.0001' : modelP.toFixed(4);
-    const rSq = (totSrc && errSrc && totSrc.ss > 0) ? Math.max(0, Math.min(1, 1 - errSrc.ss / totSrc.ss)).toFixed(6) : '0.000000';
-    const rootMse = errSrc ? Math.sqrt(Math.max(0, errSrc.ms)).toFixed(5) : '0.00000';
-    const cvVal = anova?.cv != null ? anova.cv.toFixed(4) : '0.0000';
-    const depMean = anova?.grandMean != null ? anova.grandMean.toFixed(5) : '0.00000';
-
-    let sasSimulatedOutput = `
-                               The SAS System
-                           The GLM Procedure
-
-Dependent Variable: ${safeTrait}
-
-                                      Sum of
-Source                      DF       Squares   Mean Square  F Value   Pr > F
-
-Model                     ${String(modelDf).padStart(4, ' ')}  ${modelSs.toFixed(6).padStart(12, ' ')}  ${modelMs.toFixed(6).padStart(12, ' ')}  ${modelF.toFixed(2).padStart(7, ' ')}  ${modelPStr.padStart(7, ' ')}
-Error                     ${String(errSrc?.df ?? 0).padStart(4, ' ')}  ${(errSrc?.ss ?? 0).toFixed(6).padStart(12, ' ')}  ${(errSrc?.ms ?? 0).toFixed(6).padStart(12, ' ')}
-Corrected Total           ${String(totSrc?.df ?? 0).padStart(4, ' ')}  ${(totSrc?.ss ?? 0).toFixed(6).padStart(12, ' ')}
-
-      R-Square     Coeff Var      Root MSE    ${safeTrait} Mean
-      ${rSq}      ${cvVal}      ${rootMse}          ${depMean}
-`;
-
-    if (anova) {
-      sasSimulatedOutput += `\nSource                      DF     Type III SS   Mean Square  F Value   Pr > F\n`;
-      anova.sources.filter(s => !s.source.includes('کل') && s !== errSrc).forEach(s => {
-        const namePadded = s.source.replace(/\(.*?\)/g, '').trim().padEnd(26, ' ');
-        const dfStr = s.df.toString().padStart(4, ' ');
-        const ssStr = s.ss.toFixed(6).padStart(14, ' ');
-        const msStr = s.ms.toFixed(6).padStart(13, ' ');
-        const fStr = s.fCalc > 0 ? s.fCalc.toFixed(2).padStart(8, ' ') : '       -';
-        const pStr = s.fCalc > 0 ? (s.pValue < 0.0001 ? '<.0001' : s.pValue.toFixed(4)).padStart(9, ' ') : '        -';
-        sasSimulatedOutput += `${namePadded}${dfStr}${ssStr}${msStr}${fStr}${pStr}\n`;
-      });
-    }
+    // تولید خروجی کامل استاندارد SAS 9.4 (Listing .lst + ODS HTMLBlue)
+    const sas94 = buildSas94OutputPack({
+      data,
+      traits: activeTraits,
+      designType,
+      config,
+      anovaResults,
+      postHocResults: extras?.postHocResults,
+      bartlettResults: extras?.bartlettResults,
+      traitStats: extras?.traitStats,
+      correlationMatrix: extras?.correlationMatrix,
+      regressionResults: extras?.regressionResults,
+      interactionSlices: extras?.interactionSlices,
+    });
 
     return {
       sasCode: fullSas,
       sasCodeClean: cleanSas,
-      sasOutput: sasSimulatedOutput,
+      sasOutput: sas94.listingText,
+      sasOdsHtml: sas94.odsHtml,
+      sasSections: sas94.sections,
       rCode: rScript,
       spssCode: spssSyntax,
       mstatCode,

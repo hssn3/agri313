@@ -63,8 +63,15 @@ export function runLocalAnalysis(params: {
     }
   }
 
-  // تولید کدهای نرم‌افزارهای SAS, R, SPSS و MSTAT-C
-  const softwareCode = StatsEngine.generateSoftwareCode(data, traits, designType, config, anovaResults);
+  // تولید کدها و خروجی کامل SAS 9.4 (PROC GLM/MEANS/UNIVARIATE/CORR/REG)، R، SPSS و MSTAT-C
+  const softwareCode = StatsEngine.generateSoftwareCode(data, traits, designType, config, anovaResults, {
+    postHocResults,
+    bartlettResults,
+    traitStats,
+    correlationMatrix,
+    regressionResults,
+    interactionSlices,
+  });
 
   return {
     traitStats,

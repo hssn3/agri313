@@ -347,3 +347,64 @@ test('قفل پنل مدیریت با REQUIRE_ADMIN_AUTH=true و ADMIN_TOKEN (40
     else process.env.REQUIRE_ADMIN_AUTH = prev;
   }
 });
+
+test('دانلود خروجی SAS 9.4 از /api/export/sas (فرمت‌های lst، html و sas + رد ورودی نامعتبر)', async () => {
+  const rLst = await fetch(`${BASE}/api/export/sas`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: 'lst', content: 'The SAS System\nThe GLM Procedure', filename: 'audit_test' }),
+  });
+  assert.equal(rLst.status, 200);
+  assert.ok((rLst.headers.get('content-type') || '').includes('text/plain'));
+  assert.ok((rLst.headers.get('content-disposition') || '').includes('audit_test.lst'));
+  assert.ok((await rLst.text()).includes('The GLM Procedure'));
+
+  const rHtml = await fetch(`${BASE}/api/export/sas`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: 'html', content: '<!DOCTYPE html><html><body>SAS ODS</body></html>', filename: 'ods_report' }),
+  });
+  assert.equal(rHtml.status, 200);
+  assert.ok((rHtml.headers.get('content-type') || '').includes('text/html'));
+  assert.ok((rHtml.headers.get('content-disposition') || '').includes('ods_report.html'));
+
+  const rBadFmt = await fetch(`${BASE}/api/export/sas`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: 'exe', content: 'abc' }),
+  });
+  assert.equal(rBadFmt.status, 400);
+
+  const rEmpty = await fetch(`${BASE}/api/export/sas`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: 'lst', content: '   ' }),
+  });
+  assert.equal(rEmpty.status, 400);
+});
+
+test('خروجی اکسل شامل شیت اختصاصی «خروجی SAS 9.4» در صورت ارسال softwareCode.sasOutput', async () => {
+  const ExcelJS = (await import('exceljs')).default;
+  const r = await fetch(`${BASE}/api/export/excel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      designTitle: 'CRD',
+      config: { treatments: 3, replications: 3, traits: ['Yield'] },
+      analysisResult: {
+        traitStats: { Yield: { traitName: 'Yield', n: 9, mean: 18, stdDev: 5.4, variance: 30, cv: 30, min: 10, max: 26, skewness: 0, swW: 0.96, swPValue: 0.8, isNormal: true } },
+        anovaResults: { Yield: { traitName: 'Yield', sources: [{ source: 'تیمار', df: 2, ss: 216, ms: 108, fCalc: 27, fTab05: 5.14, fTab01: 10.92, pValue: 0.001, significance: '**' }] } },
+        postHocResults: {},
+        softwareCode: { sasOutput: 'The SAS System\nThe GLM Procedure\nDependent Variable: Yield' },
+      },
+    }),
+  });
+  assert.equal(r.status, 200);
+  const buf = Buffer.from(await r.arrayBuffer());
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  const sasSheet = wb.getWorksheet('خروجی SAS 9.4');
+  assert.ok(sasSheet, 'شیت «خروجی SAS 9.4» باید در فایل اکسل ساخته شده باشد');
+  assert.ok(sasSheet.rowCount >= 4, 'شیت خروجی SAS باید سطرهای خروجی را شامل شود');
+});
+

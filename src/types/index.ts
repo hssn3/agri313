@@ -251,10 +251,19 @@ export interface PolynomialResponseResult {
   optimalType?: 'max' | 'min';
 }
 
+export interface SasProcedureSections {
+  glm: string;
+  univariate?: string;
+  corr?: string;
+  reg?: string;
+}
+
 export interface SoftwareCodePack {
   sasCode: string;
   sasCodeClean?: string;
   sasOutput: string;
+  sasOdsHtml?: string;
+  sasSections?: SasProcedureSections;
   rCode: string;
   spssCode: string;
   mstatCode: string;

@@ -373,3 +373,121 @@ test('ممیزی علمی ۳: حالت‌های مرزی CSV در مسیر وا�
     await new Promise((resolve) => srv.close(resolve));
   }
 });
+
+test('ممیزی علمی ۴: تست سخت‌گیرانه موتور خروجی SAS 9.4 (PROC GLM/MEANS/UNIVARIATE/CORR/REG + ODS HTMLBlue + XSS)', () => {
+  // الف) دیتاست چندصفته CRD برای بررسی همزمان GLM (۲ صفت) + BARTLETT + هر ۵ روش MEANS + UNIVARIATE + CORR + REG
+  const multiRows = [
+    { id: '1', rep: 1, treatment: 'T1', values: { Yield: '10', Height: '50' } },
+    { id: '2', rep: 2, treatment: 'T1', values: { Yield: '12', Height: '54' } },
+    { id: '3', rep: 3, treatment: 'T1', values: { Yield: '14', Height: '58' } },
+    { id: '4', rep: 1, treatment: 'T2', values: { Yield: '16', Height: '64' } },
+    { id: '5', rep: 2, treatment: 'T2', values: { Yield: '18', Height: '67' } },
+    { id: '6', rep: 3, treatment: 'T2', values: { Yield: '20', Height: '72' } },
+    { id: '7', rep: 1, treatment: 'T3', values: { Yield: '22', Height: '78' } },
+    { id: '8', rep: 2, treatment: 'T3', values: { Yield: '24', Height: '82' } },
+    { id: '9', rep: 3, treatment: 'T3', values: { Yield: '26', Height: '85' } },
+  ];
+  const multiCfg = {
+    treatments: 3,
+    replications: 3,
+    traits: ['Yield', 'Height'],
+    researchTitle: 'آزمایش <script>alert(1)</script> ممیزی SAS',
+  };
+
+  const methods = ['DUNCAN', 'TUKEY', 'LSD', 'SNK', 'DUNNETT'] as const;
+  const expectedHeaders: Record<(typeof methods)[number], string> = {
+    DUNCAN: "Duncan's Multiple Range Test",
+    TUKEY: "Tukey's Studentized Range (HSD) Test",
+    LSD: 't Tests (LSD)',
+    SNK: 'Student-Newman-Keuls Test',
+    DUNNETT: "Dunnett's t Tests",
+  };
+
+  for (const m of methods) {
+    const res = runLocalAnalysis({
+      data: multiRows,
+      traits: ['Yield', 'Height'],
+      designType: DesignType.CRD,
+      config: multiCfg,
+      method: m,
+    });
+    const sc = res.softwareCode!;
+    assert.ok(sc, `softwareCode برای روش ${m} باید تولید شود`);
+    assert.ok(sc.sasOutput.includes('Class Level Information'), 'Class Level Information موجود باشد');
+    assert.ok(sc.sasOutput.includes('Dependent Variable: Yield'), 'صفت اول (Yield) در خروجی GLM باشد');
+    assert.ok(sc.sasOutput.includes('Dependent Variable: Height'), 'صفت دوم (Height) نیز در خروجی GLM باشد');
+    assert.ok(sc.sasOutput.includes('Type I SS') && sc.sasOutput.includes('Type III SS'), 'جداول Type I و Type III موجود باشند');
+    assert.ok(sc.sasOutput.includes("Bartlett's Test for Homogeneity"), 'خروجی HOVTEST=BARTLETT موجود باشد');
+    assert.ok(sc.sasOutput.includes(expectedHeaders[m]), `عنوان آزمون ${m} باید در خروجی SAS باشد`);
+    assert.ok(sc.sasSections?.univariate?.includes('The UNIVARIATE Procedure'), 'بخش PROC UNIVARIATE تولید شود');
+    assert.ok(sc.sasSections?.univariate?.includes('Shapiro-Wilk'), 'آزمون شاپیرو-ویلک در PROC UNIVARIATE باشد');
+    assert.ok(sc.sasSections?.corr?.includes('The CORR Procedure'), 'بخش PROC CORR تولید شود');
+    assert.ok(sc.sasSections?.corr?.includes('Pearson Correlation Coefficients'), 'ماتریس همبستگی پیرسون در PROC CORR باشد');
+    assert.ok(sc.sasSections?.reg?.includes('The REG Procedure'), 'بخش PROC REG تولید شود');
+    assert.ok(sc.sasSections?.reg?.includes('Parameter Estimates'), 'جدول Parameter Estimates در PROC REG باشد');
+
+    // اعتبارسنجی ODS HTMLBlue و ایمنی در برابر XSS
+    assert.ok(sc.sasOdsHtml?.includes('<!DOCTYPE html>'), 'سند کامل ODS HTMLBlue تولید شود');
+    assert.ok(sc.sasOdsHtml?.includes('ODS HTMLBlue'), 'استایل ODS HTMLBlue موجود باشد');
+    assert.ok(!sc.sasOdsHtml?.includes('<script>'), 'برچسب script خام نباید در ODS HTML وجود داشته باشد (محافظت XSS)');
+    assert.ok(sc.sasOdsHtml?.includes('&lt;script&gt;'), 'کاراکترهای HTML باید escape شده باشند');
+    assert.ok(!sc.sasOutput.includes('NaN') && !sc.sasOutput.includes('undefined'), `خروجی .lst برای ${m} نباید NaN/undefined داشته باشد`);
+    assert.ok(!sc.sasOdsHtml?.includes('NaN') && !sc.sasOdsHtml?.includes('undefined'), `خروجی ODS HTML برای ${m} نباید NaN/undefined داشته باشد`);
+
+    // بررسی اتحاد ریاضی PROC REG: F = t_slope^2
+    const fMatch = sc.sasSections?.reg?.match(/Model\s+1\s+[\d.]+\s+[\d.]+\s+([\d.]+)/);
+    const tMatch = sc.sasSections?.reg?.match(/Yield\s+1\s+[-.\d]+\s+[\d.]+\s+([-.\d]+)/);
+    assert.ok(fMatch && tMatch, 'مقادیر F و t در PROC REG قابل استخراج باشند');
+    const regF = Number(fMatch![1]);
+    const regT = Number(tMatch![1]);
+    assert.ok(Math.abs(regF - regT * regT) / Math.max(1, regF) < 0.01, `اتحاد F = t² در PROC REG برقرار باشد (F=${regF}, t²=${(regT * regT).toFixed(2)})`);
+  }
+
+  // ب) Split-Plot: بررسی خطای الف (block*mainPlot) و خطای ب (df=6) و SLICE
+  const sp = SAMPLE_DATA.SPLIT_PLOT;
+  const spFull = runLocalAnalysis({ data: sp.data, traits: ['Yield'], designType: DesignType.SPLIT_PLOT, config: sp.config, method: 'DUNCAN' });
+  const spSas = spFull.softwareCode!.sasOutput;
+  assert.ok(spSas.includes('Error                        6'), 'Error در Split-Plot باید خطای ب (df=6) باشد');
+  assert.ok(spSas.includes('Tests of Hypotheses Using the Type III MS for block*mainPlot as an Error Term'), 'بخش آزمون با خطای الف در Split-Plot باشد');
+  assert.ok(spSas.includes('85.23'), 'مقدار F عامل اصلی (85.23) بر مبنای خطای الف باید در خروجی SAS باشد');
+  assert.ok(spSas.includes('Tests of Effect Slices'), 'بخش SLICE برای Split-Plot موجود باشد');
+  assert.ok(!spSas.includes('NaN') && !spFull.softwareCode!.sasOdsHtml!.includes('NaN'));
+
+  // ج) Subsampling CRD و RCBD: بررسی آزمون تیمار با خطای آزمایشی (نه نمونه‌برداری)
+  const subCrd = CRD_SUBSAMPLING_SAMPLE;
+  const subCrdFull = runLocalAnalysis({ data: subCrd.data, traits: ['Score'], designType: DesignType.CRD, config: subCrd.config, method: 'LSD' });
+  const subCrdSas = subCrdFull.softwareCode!.sasOutput;
+  assert.ok(subCrdSas.includes('Tests of Hypotheses Using the Type III MS for rep(trt) as an Error Term'), 'بخش آزمون با rep(trt) در CRD چندمشاهده‌ای باشد');
+  assert.ok(subCrdSas.includes('13.72'), 'مقدار F تیمار (13.72) بر مبنای خطای آزمایشی در خروجی SAS باشد');
+
+  const subRcbd = RCBD_SUBSAMPLING_SAMPLE;
+  const subRcbdFull = runLocalAnalysis({ data: subRcbd.data, traits: ['WeightGain'], designType: DesignType.RCBD, config: subRcbd.config, method: 'DUNCAN' });
+  const subRcbdSas = subRcbdFull.softwareCode!.sasOutput;
+  assert.ok(subRcbdSas.includes('Tests of Hypotheses Using the Type III MS for block*trt as an Error Term'), 'بخش آزمون با block*trt در RCBD چندمشاهده‌ای باشد');
+  assert.ok(subRcbdSas.includes('84.77'), 'مقدار F تیمار (84.77) بر مبنای خطای آزمایشی در خروجی SAS باشد');
+
+  // د) بررسی ۵ طرح اصلی برای نبود NaN/undefined و وجود جداول کامل
+  for (const [dt, ds] of [
+    [DesignType.CRD, SAMPLE_DATA.CRD],
+    [DesignType.RCBD, SAMPLE_DATA.RCBD],
+    [DesignType.LSD, SAMPLE_DATA.LSD],
+    [DesignType.FACTORIAL, SAMPLE_DATA.FACTORIAL],
+    [DesignType.SPLIT_PLOT, SAMPLE_DATA.SPLIT_PLOT],
+  ] as const) {
+    const out = runLocalAnalysis({ data: ds.data, traits: ds.config.traits, designType: dt, config: ds.config, method: 'DUNCAN' });
+    assert.ok(out.softwareCode?.sasOutput.includes('The GLM Procedure'), `GLM برای ${dt}`);
+    assert.ok(out.softwareCode?.sasOdsHtml?.includes('sas-table'), `ODS HTML برای ${dt}`);
+    assert.ok(!out.softwareCode?.sasOutput.includes('NaN'), `بدون NaN در .lst برای ${dt}`);
+    assert.ok(!out.softwareCode?.sasOdsHtml?.includes('NaN'), `بدون NaN در HTML برای ${dt}`);
+  }
+
+  console.log('AUDIT_SAS94_ENGINE:', JSON.stringify({
+    methodsTested: methods.length,
+    multiTraitProcs: ['GLM', 'MEANS', 'HOVTEST=BARTLETT', 'UNIVARIATE', 'CORR', 'REG'],
+    splitPlotCustomErrorVerified: true,
+    subsamplingCrdRcbdVerified: true,
+    xssEscapingVerified: true,
+    allFiveDesignsClean: true,
+  }));
+});
+

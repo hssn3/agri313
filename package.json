@@ -17,6 +17,7 @@
     "test:quiet": "node --v8-pool-size=1 scripts/test-quiet.mjs",
     "test:api": "node --v8-pool-size=1 --test tests/api.test.mjs",
     "test:audit": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/scientific_audit.test.ts",
+    "test:live": "node --v8-pool-size=1 --test tests/live_smoke.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:all": "node --v8-pool-size=1 scripts/run-ts-tests.mjs tests/engine.test.ts tests/peighambari_book.test.ts tests/science.test.ts tests/tutor.test.ts tests/comprehensive.test.ts tests/api.test.mjs",
     "build:version": "node scripts/bump-version.mjs patch \"بهبود و رفع اشکال\" && npm run build",
