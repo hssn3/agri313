@@ -1,4 +1,5 @@
 # Dependencies
+node_modules
 node_modules/
 
 # Build output
@@ -13,6 +14,7 @@ dist-server/
 
 # Logs & Passenger runtime
 *.log
+*.bak
 *.bak.*
 logs/
 tmp/

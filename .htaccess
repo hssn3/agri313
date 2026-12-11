@@ -1,9 +1,26 @@
 # DO NOT REMOVE. CLOUDLINUX PASSENGER CONFIGURATION BEGIN
 PassengerAppRoot "/home/hsssnir/public_html/agri"
 PassengerBaseURI "/agri"
-PassengerNodejs "/home/hsssnir/nodevenv/synapse-food/22/bin/node"
+PassengerNodejs "/home/hsssnir/nodevenv/public_html/agri/22/bin/node"
 PassengerAppType node
 PassengerStartupFile server.cjs
+<IfModule mod_rewrite.c>
+Options +SymLinksIfOwnerMatch
+RewriteEngine On
+RewriteOptions AllowNoSlash
+RewriteCond %{DOCUMENT_ROOT} "^(?:/home(?:/hsssnir)?)?/?$"
+RewriteRule ^ - [F]
+</IfModule>
+ErrorDocument 400 "Bad Request"
+ErrorDocument 401 "Authorization required"
+ErrorDocument 403 "Forbidden"
+ErrorDocument 405 "Method Not Allowed"
+ErrorDocument 406 "Not Acceptable"
+ErrorDocument 410 "Gone"
+ErrorDocument 413 "Request Entity Too Large"
+ErrorDocument 416 "Requested Range Not Satisfiable"
+ErrorDocument 500 "Internal Server Error"
+ErrorDocument 503 "Service Unavailable"
 # DO NOT REMOVE. CLOUDLINUX PASSENGER CONFIGURATION END
 
 # Security hardening & SPA routing for full-stack Node.js project inside public_html
@@ -16,7 +33,7 @@ DirectoryIndex disabled
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(\.|index\.src\.html$|AGENTS\.md$|data/|docs/|src/|server/|dist-server/|node_modules/|scripts/|tests/|tmp/) - [F,L]
+  RewriteRule ^(\.|index\.src\.html$|AGENTS\.md$|_archive/|data/|docs/|src/|server/|dist-server/|node_modules/|scripts/|tests/|tmp/) - [F,L]
   RewriteRule \.(cjs|mjs|ts|tsx|jsx|map|json|lock|log|sh|md|yml|yaml|sql|sqlite|db)$ - [F,L]
   RewriteRule \.bak(\.[0-9]+)?$ - [F,L]
 </IfModule>
